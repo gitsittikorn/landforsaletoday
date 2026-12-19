@@ -5,20 +5,20 @@ const { checkParcelNo, parseBoundary, buildRecord } = require('../src/parcel');
 const { toCsv, toGeoJson, toKml } = require('../src/export');
 const { redact } = require('../src/logger');
 
-// ค่าจากผลค้นหาจริงของโฉนด 4106 (โหมดผู้เยี่ยมชม) ตัดเหลือเฉพาะฟิลด์ที่ใช้
+// ค่าจากผลค้นหา (ค่าสมมติ โครงสร้างเหมือนผลจริง)
 const data = {
   result: [{
-    parcelno: 'xxxx06', provname: 'พังงา', amphurname: 'ตะกั่วทุ่ง', tumbolname: 'โคกกลอย',
-    parcellat: '8.29244256', parcellon: '98.29606407', rai: '20', ngan: '1', wa: '88', subwa: '1', parcelbound: '',
+    parcelno: 'xxxx06', provname: 'จังหวัดทดสอบ', amphurname: 'อำเภอทดสอบ', tumbolname: 'ตำบลทดสอบ',
+    parcellat: '8.11111111', parcellon: '98.22222222', rai: '20', ngan: '1', wa: '88', subwa: '1', parcelbound: '',
   }],
 };
-const args = { order: 1, requested: '4106', province: 'พังงา', district: 'ตะกั่วทุ่ง', data };
+const args = { order: 1, requested: '1006', province: 'จังหวัดทดสอบ', district: 'อำเภอทดสอบ', data };
 
 test('ตรวจเลขโฉนด', () => {
-  assert.equal(checkParcelNo('4106', '4106'), 'exact');
-  assert.equal(checkParcelNo('4106', 'xxxx06'), 'masked');
-  assert.equal(checkParcelNo('4106', 'xxxx08'), 'mismatch');
-  assert.equal(checkParcelNo('4106', ''), 'mismatch');
+  assert.equal(checkParcelNo('1006', '1006'), 'exact');
+  assert.equal(checkParcelNo('1006', 'xxxx06'), 'masked');
+  assert.equal(checkParcelNo('1006', 'xxxx08'), 'mismatch');
+  assert.equal(checkParcelNo('1006', ''), 'mismatch');
 });
 
 test('สร้างระเบียนและคำนวณเนื้อที่', () => {
@@ -27,8 +27,8 @@ test('สร้างระเบียนและคำนวณเนื้�
   assert.equal(r.area.squareWa, 88.1);
   assert.equal(r.area.squareMeters, 32752.4);
   assert.equal(r.boundary, null);
-  assert.match(r.googleMapsUrl, /query=8\.29244256,98\.29606407$/);
-  assert.equal(buildRecord({ ...args, requested: '4108' }).status, 'invalid');
+  assert.match(r.googleMapsUrl, /query=8\.11111111,98\.22222222$/);
+  assert.equal(buildRecord({ ...args, requested: '1008' }).status, 'invalid');
   assert.equal(buildRecord({ ...args, data: { result: [] } }), null);
 });
 
@@ -42,10 +42,10 @@ test('ขอบเขตแปลงรับเฉพาะพิกัดท�
 });
 
 test('ส่งออก CSV, GeoJSON, KML', () => {
-  const records = [buildRecord(args), { order: 2, parcelNo: '4108', status: 'not_found', problems: [], warnings: [] }];
+  const records = [buildRecord(args), { order: 2, parcelNo: '1008', status: 'not_found', problems: [], warnings: [] }];
   assert.equal(toCsv(records).trim().split('\r\n').length, 3);
-  assert.deepEqual(toGeoJson(records).features.map((f) => f.geometry.coordinates), [[98.29606407, 8.29244256]]);
-  assert.match(toKml(records), /<coordinates>98\.29606407,8\.29244256,0<\/coordinates>/);
+  assert.deepEqual(toGeoJson(records).features.map((f) => f.geometry.coordinates), [[98.22222222, 8.11111111]]);
+  assert.match(toKml(records), /<coordinates>98\.22222222,8\.11111111,0<\/coordinates>/);
 });
 
 test('log ไม่เก็บ token', () => {

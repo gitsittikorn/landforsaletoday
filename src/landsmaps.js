@@ -69,7 +69,7 @@ async function selectArea(page, province, district) {
   if ((await page.locator(`${SEL.province} option:checked`).textContent()).trim() !== province) {
     await page.selectOption(SEL.province, { label: province });
   }
-  // ตัวเลือกอำเภอมีรูปแบบ "04-ตะกั่วทุ่ง" และโหลดหลังเลือกจังหวัด
+  // ตัวเลือกอำเภอมีรูปแบบ "04-ชื่ออำเภอ" และโหลดหลังเลือกจังหวัด
   const handle = await page.waitForFunction(
     ([selector, name]) => {
       const option = [...document.querySelectorAll(`${selector} option`)].find(

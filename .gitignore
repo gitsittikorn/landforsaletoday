@@ -1,5 +1,10 @@
 node_modules/
 .browser-profile/
-output/
+output*/
 logs/
-output-login/
+dist/
+.wrangler/
+.dev.vars*
+# ข้อมูลแปลงที่ดินจริง ห้ามขึ้น repo
+config.json
+groups.json

@@ -1,0 +1,8 @@
+{
+  "province": "ชื่อจังหวัด",
+  "district": "ชื่ออำเภอ",
+  "parcels": ["1001", "1002"],
+  "maxAttempts": 3,
+  "delayBetweenSearchesMs": 5000,
+  "splits": []
+}

@@ -1,0 +1,168 @@
+'use strict';
+// ทดสอบจริง: Worker ในเครื่อง (wrangler dev) + Chrome  รันหลัง npm run build
+//   npm run test:e2e
+const { spawn, spawnSync } = require('child_process');
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORT = 8799;
+const BASE = `http://localhost:${PORT}`;
+const PASSWORD = crypto.randomBytes(12).toString('base64url'); // ใช้เฉพาะการทดสอบครั้งนี้
+const WRANGLER = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+const SHOTS = path.join(ROOT, 'output', 'e2e');
+const STATE = path.join(ROOT, '.wrangler', 'e2e');
+
+async function main() {
+  const { hashPassword } = await import('../worker/password.js');
+  const data = path.join(ROOT, 'dist', 'data', 'internal.json');
+  const bundle = JSON.parse(fs.readFileSync(data, 'utf8'));
+  fs.rmSync(STATE, { recursive: true, force: true });
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const put = spawnSync(process.execPath, [WRANGLER, 'kv', 'key', 'put', 'data', '--path', data, '--binding', 'MAP_DATA', '--env', 'internal', '--local', '--persist-to', STATE], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(put.status, 0, put.stderr);
+
+  const server = spawn(process.execPath, [WRANGLER, 'dev', '--env', 'internal', '--port', String(PORT), '--persist-to', STATE,
+    '--var', `ADMIN_PASSWORD_HASH:${await hashPassword(PASSWORD)}`], { cwd: ROOT, stdio: 'ignore' });
+  let browser;
+  try {
+    for (let i = 0; ; i++) {
+      if (await fetch(BASE + '/login').then((r) => r.ok, () => false)) break;
+      assert.ok(i < 120, 'wrangler dev ไม่ตอบสนอง');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    // เปิดตรง ๆ โดยไม่ Login
+    const paths = ['/', '/index.html', '/app.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    for (const p of paths) {
+      const r = await fetch(BASE + p, { redirect: 'manual' });
+      const body = await r.text();
+      assert.ok([303, 401].includes(r.status), `${p} ได้ ${r.status}`);
+      assert.ok(!bundle.units.some((u) => body.includes(u.parcelNo)), `${p} มีข้อมูลแปลง`);
+    }
+    console.log(`ผ่าน: ${paths.length} URL เข้าไม่ได้ก่อน Login`);
+
+    browser = await chromium.launch({ channel: 'chrome' });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !/40[13]|429/.test(m.text()) && errors.push(m.text()));
+
+    await page.goto(BASE + '/');
+    assert.match(page.url(), /\/login\?next=/);
+    await page.screenshot({ path: path.join(SHOTS, 'login.png') });
+    await page.fill('#username', 'admin');
+    await page.fill('#password', 'wrong-password');
+    await page.click('button[type=submit]');
+    assert.match(await page.locator('.error').innerText(), /ไม่ถูกต้อง/);
+    await page.fill('#username', 'admin');
+    await page.fill('#password', PASSWORD);
+    await page.click('button[type=submit]');
+    const ready = () => page.locator('body[data-ready]').waitFor({ timeout: 30000 });
+    await ready();
+
+    const [cookie] = await context.cookies();
+    assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Lax');
+    assert.ok(Math.abs(cookie.expires - Date.now() / 1000 - 3600) < 30);
+    assert.equal(await page.evaluate(() => document.cookie), '');
+    console.log('ผ่าน: Login และคุณสมบัติ cookie');
+
+    const state = async () => ({
+      markers: await page.locator('.num').count(),
+      fills: await page.locator('img.fill').count(),
+      legend: await page.locator('#legend li').count(),
+      total: await page.locator('#total strong').innerText(),
+    });
+    const expected = (groups) => {
+      const units = bundle.units.filter((u) => groups.includes(u.group));
+      const tenths = units.reduce((s, u) => s + u.tenths, 0);
+      const { formatArea } = require('../web/area');
+      return { markers: units.length, fills: units.length, legend: units.length, total: formatArea(tenths) };
+    };
+    const shot = async (name) => {
+      await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+      await page.screenshot({ path: path.join(SHOTS, name + '.png') });
+    };
+
+    assert.deepEqual(await state(), expected(['A']));
+    await shot('desktop-A');
+    for (const [preset, groups] of [['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'C']], ['big', ['A']]]) {
+      await page.click(`[data-preset=${preset}]`);
+      assert.deepEqual(await state(), expected(groups), preset);
+      assert.equal(new URL(page.url()).searchParams.get('groups'), groups.join(','));
+      if (preset === 'all') await shot('desktop-all');
+    }
+    await page.check('#groups input[value=C]');
+    assert.deepEqual(await state(), expected(['A', 'C']));
+    await page.uncheck('#groups input[value=A]');
+    assert.deepEqual(await state(), expected(['C']));
+    await page.uncheck('#groups input[value=C]');
+    assert.deepEqual(await state(), expected([]));
+    console.log('ผ่าน: preset, checkbox, legend, พื้นที่รวม, URL');
+
+    // ทุกแปลงต้องอยู่ในจอหลัง fit และคลิกตัวเลขต้องได้ popup ของแปลงนั้น
+    await page.click('[data-preset=all]');
+    for (let i = 0; i < bundle.units.length; i++) {
+      const box = await page.locator('.num').nth(i).boundingBox();
+      assert.ok(box && box.x > 0 && box.y > 0 && box.x < 1440 && box.y < 900, 'marker อยู่นอกจอ');
+    }
+    const first = bundle.units[0];
+    await page.locator(`.num[title="โฉนด ${first.parcelNo}"]`).first().click();
+    assert.match(await page.locator('.leaflet-popup-content').innerText(), new RegExp(first.parcelNo));
+    // คลิกบนพื้นที่สี (ไม่ใช่ตัวเลข) ของแปลงแรก
+    await page.click('.leaflet-popup-close-button');
+    await page.locator('#legend button').first().click();
+    await page.waitForTimeout(800);
+    const marker = await page.locator(`.num[title="โฉนด ${first.parcelNo}"]`).first().boundingBox();
+    await page.mouse.click(marker.x + marker.width / 2 + 14, marker.y + marker.height / 2 - 6);
+    assert.match(await page.locator('.leaflet-popup-content').innerText(), new RegExp(first.parcelNo));
+    console.log('ผ่าน: fit bounds และ popup');
+
+    await page.goto(BASE + '/?groups=B&c=' + bundle.units[0].marker.join(',') + '&z=18');
+    await ready();
+    assert.deepEqual(await state(), expected(['B']));
+
+    for (const [name, viewport] of [['tablet', { width: 834, height: 1112 }], ['mobile', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(viewport);
+      await page.goto(BASE + '/?preset=sale');
+      await ready();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ล้นแนวนอน');
+      await shot(name);
+      await page.click('#toggle');
+      await shot(name + '-collapsed');
+      await page.click('#toggle');
+    }
+    console.log('ผ่าน: ลิงก์แชร์มุมมอง และ tablet/mobile');
+
+    await page.click('text=ออกจากระบบ');
+    await page.waitForURL(/\/login/);
+    assert.equal((await context.request.get(BASE + '/api/data')).status(), 401);
+    // cookie เดิมใช้ซ้ำไม่ได้หลัง logout
+    const reuse = await fetch(BASE + '/api/data', { headers: { Cookie: `${cookie.name}=${cookie.value}` } });
+    assert.equal(reuse.status, 401);
+    console.log('ผ่าน: Logout');
+
+    let last = 0;
+    for (let i = 0; i < 6; i++) {
+      last = (await fetch(BASE + '/login', { method: 'POST', headers: { Origin: BASE, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'username=admin&password=x', redirect: 'manual' })).status;
+    }
+    assert.equal(last, 429);
+    console.log('ผ่าน: rate limit');
+    assert.deepEqual(errors, []);
+    console.log('e2e ผ่านทั้งหมด ภาพอยู่ที่ output/e2e');
+  } finally {
+    await browser?.close();
+    // หยุดเฉพาะ process ที่สคริปต์นี้เปิด (รวม workerd ที่เป็น child)
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(server.pid), '/t', '/f']);
+    else server.kill();
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

@@ -1,0 +1,43 @@
+{
+  "sources": [
+    "output"
+  ],
+  "expect": {
+    "province": "ชื่อจังหวัด",
+    "district": "ชื่ออำเภอ"
+  },
+  "groups": [
+    {
+      "id": "A",
+      "name": "พื้นที่เสนอขายแปลงใหญ่",
+      "parcels": [
+        "1001"
+      ]
+    },
+    {
+      "id": "B",
+      "name": "พื้นที่เสนอขายแปลงเล็ก",
+      "parcels": [
+        "1002"
+      ]
+    },
+    {
+      "id": "C",
+      "name": "พื้นที่ไม่เสนอขาย",
+      "offered": false,
+      "parcels": [
+        "1003"
+      ]
+    }
+  ],
+  "splits": [
+    {
+      "parcelNo": "1001",
+      "offeredSquareMeters": 800
+    }
+  ],
+  "publicGroups": [
+    "A",
+    "B"
+  ]
+}

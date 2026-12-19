@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>เข้าสู่ระบบ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/login.css">
+</head>
+<body>
+<main>
+  <h1>แผนที่แปลงที่ดิน</h1>
+  <p class="sub">กรุณาเข้าสู่ระบบเพื่อดูข้อมูล</p>
+  <p class="error" role="alert">{{MESSAGE}}</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{NEXT}}">
+    <label for="username">ชื่อผู้ใช้</label>
+    <input id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">รหัสผ่าน</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">เข้าสู่ระบบ</button>
+  </form>
+</main>
+</body>
+</html>

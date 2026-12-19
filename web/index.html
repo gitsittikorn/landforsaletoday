@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>แผนที่แปลงที่ดิน</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="map" aria-label="แผนที่"></div>
+
+<aside id="panel">
+  <header>
+    <h1>แปลงที่ดิน</h1>
+    <button id="toggle" type="button" aria-controls="content" aria-expanded="true">ซ่อน</button>
+  </header>
+  <div id="total" aria-live="polite">กำลังโหลด…</div>
+  <div id="content">
+    <section>
+      <h2>มุมมองด่วน</h2>
+      <div id="presets"></div>
+    </section>
+    <section>
+      <h2>กลุ่มพื้นที่</h2>
+      <div id="groups"></div>
+      <label class="row"><input type="checkbox" id="lines" checked> <span>เส้นรูปแปลง (ภาพจาก LandsMaps)</span></label>
+    </section>
+    <section>
+      <h2>รายการแปลง</h2>
+      <ol id="legend"></ol>
+    </section>
+    <p class="note">สีแปลงและแนวแบ่งเป็นการประมาณเพื่อประกอบการเสนอขายเบื้องต้น ไม่ใช่แนวเขตจากการรังวัดของกรมที่ดิน ใช้อ้างอิงทางกฎหมายไม่ได้</p>
+    <footer>
+      <button id="share" type="button">คัดลอกลิงก์มุมมองนี้</button>
+      <form method="post" action="/logout"><button type="submit">ออกจากระบบ</button></form>
+    </footer>
+  </div>
+</aside>
+
+<script src="/vendor/leaflet.js"></script>
+<script src="/area.js"></script>
+<script src="/view.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
