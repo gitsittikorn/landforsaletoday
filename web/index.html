@@ -18,6 +18,7 @@
     <button id="toggle" type="button" aria-controls="content" aria-expanded="true">ซ่อน</button>
   </header>
   <div id="total" aria-live="polite">กำลังโหลด…</div>
+  <label class="unified-switch"><input type="checkbox" id="unified" role="switch"> <span><b>มุมมองผืนรวม</b><small>Unified View · แสดงพื้นที่ที่เลือกเป็นสีเดียว</small></span></label>
   <div id="content">
     <section>
       <h2>มุมมองด่วน</h2>
@@ -28,7 +29,7 @@
       <div id="groups"></div>
       <label class="row"><input type="checkbox" id="lines" checked> <span>เส้นรูปแปลง (ภาพจาก LandsMaps)</span></label>
     </section>
-    <section>
+    <section id="parcels">
       <h2>รายการแปลง</h2>
       <ol id="legend"></ol>
     </section>
@@ -55,6 +56,7 @@
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/notice.js"></script>
+<script src="/unify.js"></script>
 <script src="/area.js"></script>
 <script src="/view.js"></script>
 <script src="/app.js"></script>

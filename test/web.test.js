@@ -98,3 +98,35 @@ test('หมายเลขแปลงคงที่ตาม parcelOrder ไ�
   assert.throws(() => selectRecords({ ...config, parcelOrder: { ...config.parcelOrder, s: 1 } }, records), /ซ้ำ/);
   assert.throws(() => selectRecords({ ...config, parcelOrder: {} }, records), /ยังไม่ได้กำหนดหมายเลข/);
 });
+
+test('รวม mask: ปิดรอยต่อแคบ ไม่เติมที่ว่างกว้างหรือแปลงที่ไม่ได้เลือก', () => {
+  const U = require('../web/unify');
+  const width = 40, height = 14;
+  const rect = (x, w) => ({ alpha: new Uint8Array(w * 8).fill(1), width: w, height: 8, x, y: 3 });
+  const count = (m) => m.reduce((a, b) => a + b, 0);
+  const build = (parts, excluded) => U.close(U.compose(parts, width, height), width, height, 2, excluded);
+
+  const touching = build([rect(3, 10), rect(16, 10)]); // ห่างกัน 3 พิกเซล = เส้นแปลง
+  assert.equal(U.countPieces(touching, width, height, 1), 1);
+  assert.equal(U.outline(touching, width, height).length, 1);
+
+  const apart = build([rect(3, 10), rect(25, 10)]); // มีที่ดินอื่นคั่น
+  assert.equal(U.countPieces(apart, width, height, 1), 2);
+  assert.equal(count(apart), 160);
+
+  const excluded = U.compose([rect(13, 3)], width, height); // แปลงที่ไม่ได้เลือกกว้างเท่ารอยต่อ
+  assert.equal(count(build([rect(3, 10), rect(16, 10)], excluded)), 160);
+
+  const ring = new Uint8Array(width * height);
+  for (let y = 1; y < 13; y++) for (let x = 1; x < 30; x++) ring[y * width + x] = x > 5 && x < 25 && y > 3 && y < 10 ? 0 : 1;
+  assert.equal(count(U.fillHoles(ring, width, height, 10)), count(ring)); // รูใหญ่คงไว้
+  assert.equal(U.outline(ring, width, height).length, 2);
+  assert.deepEqual(U.simplify(U.outline(U.compose([rect(3, 10)], width, height), width, height)[0], 1).length, 4);
+});
+
+test('พารามิเตอร์ unified', () => {
+  assert.equal(parseView('', ['A']).unified, false);
+  assert.equal(parseView('?unified=1', ['A']).unified, true);
+  assert.equal(parseView(buildQuery(['A'], null, 0, true), ['A']).unified, true);
+  assert.doesNotMatch(buildQuery(['A'], null, 0, false), /unified/);
+});

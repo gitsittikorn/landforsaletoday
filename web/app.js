@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice */
+/* global L, LandArea, LandView, LandNotice, LandUnify */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -99,6 +99,12 @@
     return box;
   };
 
+  function loadImage(url) {
+    const img = new Image();
+    img.src = url;
+    return img.decode().then(() => img);
+  }
+
   // ชั้นแผนที่ของแต่ละแปลง และภาพ mask สำหรับตรวจว่าคลิกโดนแปลงใด (กรอบภาพของแปลงแนวทแยงซ้อนกัน)
   const units = data.units.map((u) => {
     const layers = [];
@@ -114,16 +120,12 @@
     layers.push(marker);
 
     const mask = document.createElement('canvas');
-    if (u.fill) {
-      const img = new Image();
-      img.onload = () => {
-        mask.width = img.width;
-        mask.height = img.height;
-        mask.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
-      };
-      img.src = u.fill.url;
-    }
-    return { ...u, layers, mask, group_: L.layerGroup(layers) };
+    const loaded = !u.fill ? Promise.resolve() : loadImage(u.fill.url).then((img) => {
+      mask.width = img.width;
+      mask.height = img.height;
+      mask.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
+    });
+    return { ...u, layers, mask, loaded, group_: L.layerGroup(layers) };
   });
 
   const splitLines = data.splitLines.map((s) => ({
@@ -137,6 +139,10 @@
 
   map.on('click', (e) => {
     const { lat, lng } = e.latlng;
+    if (unified) {
+      if (merged && merged.contains(lat, lng)) L.popup().setLatLng(e.latlng).setContent(merged.popup()).openOn(map);
+      return;
+    }
     for (const u of units) {
       if (!selected.has(u.group) || !u.fill || !u.mask.width) continue;
       const [[south, west], [north, east]] = u.fill.bounds;
@@ -167,9 +173,135 @@
     if (bounds.isValid()) map.fitBounds(bounds, { maxZoom: 19, animate: false, ...panelPadding() });
   }
 
+  // ----- มุมมองผืนรวม -----
+  const UNIFIED_COLOR = '#43a047';
+  const SEAM = 2; // ปิดรอยต่อกว้างไม่เกิน 4 พิกเซล (ความหนาเส้นแปลง)
+  const SPECK = 80; // รูเล็กกว่านี้คือเศษตรงจุดตัดเส้น
+  let unified = view.unified;
+  let merged = null; // ผืนรวมที่แสดงอยู่
+  let version = 0;
+  let tileImages = null;
+
+  const mergedFill = L.layerGroup();
+  const mergedLines = L.layerGroup();
+  const showLines = () => {
+    const wanted = $('lines').checked ? (merged ? mergedLines : lines) : null;
+    for (const layer of [lines, mergedLines]) layer[layer === wanted ? 'addTo' : 'removeFrom'](map);
+  };
+
+  /** รวม mask ของแปลงที่เลือกลงบนกริดเดียวกับภาพต้นฉบับ (ทุกแปลงใช้ความละเอียดเท่ากัน) */
+  function mergeMasks(chosen, others) {
+    const first = chosen[0];
+    const res = (first.fill.bounds[1][1] - first.fill.bounds[0][1]) / first.mask.width;
+    const margin = SEAM + 2;
+    const west = Math.min(...chosen.map((u) => u.fill.bounds[0][1])) - margin * res;
+    const north = Math.max(...chosen.map((u) => u.fill.bounds[1][0])) + margin * res;
+    const place = (u) => ({
+      x: Math.round((u.fill.bounds[0][1] - west) / res),
+      y: Math.round((north - u.fill.bounds[1][0]) / res),
+      width: u.mask.width,
+      height: u.mask.height,
+    });
+    const width = Math.max(...chosen.map((u) => place(u).x + u.mask.width)) + margin;
+    const height = Math.max(...chosen.map((u) => place(u).y + u.mask.height)) + margin;
+    const part = (u) => {
+      const p = place(u);
+      const rgba = u.mask.getContext('2d').getImageData(0, 0, p.width, p.height).data;
+      // ตัดส่วนที่อยู่นอกกริดของพื้นที่ที่เลือก
+      const x0 = Math.max(0, -p.x), y0 = Math.max(0, -p.y);
+      const w = Math.min(p.width, width - p.x) - x0, h = Math.min(p.height, height - p.y) - y0;
+      if (w <= 0 || h <= 0) return null;
+      const alpha = new Uint8Array(w * h);
+      for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) alpha[row * w + col] = rgba[((row + y0) * p.width + col + x0) * 4 + 3];
+      return { alpha, width: w, height: h, x: p.x + x0, y: p.y + y0 };
+    };
+    const excluded = LandUnify.compose(others.map(part).filter(Boolean), width, height);
+    let mask = LandUnify.compose(chosen.map(part).filter(Boolean), width, height);
+    mask = LandUnify.close(mask, width, height, SEAM, excluded);
+    mask = LandUnify.fillHoles(mask, width, height, SPECK, excluded);
+    return { mask, width, height, west, north, res };
+  }
+
+  function toCanvas(mask, width, height, color) {
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(width, height);
+    const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    for (let i = 0; i < mask.length; i++) if (mask[i]) image.data.set([...rgb, 255], i * 4);
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+  }
+
+  async function renderUnified(shown) {
+    const mine = ++version;
+    document.body.dataset.unified = 'pending';
+    await Promise.all(units.map((u) => u.loaded));
+    tileImages ??= await Promise.all(data.tiles.map(async (t) => ({ ...t, image: await loadImage(t.url) })));
+    if (mine !== version) return; // ตัวเลือกเปลี่ยนระหว่างรอ
+
+    mergedFill.clearLayers();
+    mergedLines.clearLayers();
+    merged = null;
+    const chosen = shown.filter((u) => u.fill);
+    if (chosen.length) {
+      const { mask, width, height, west, north, res } = mergeMasks(chosen, units.filter((u) => u.fill && !selected.has(u.group)));
+      const bounds = [[north - height * res, west], [north, west + width * res]];
+      L.imageOverlay(toCanvas(mask, width, height, UNIFIED_COLOR).toDataURL(), bounds, { pane: 'fills', opacity: 0.45, className: 'merged' }).addTo(mergedFill);
+      const rings = LandUnify.outline(mask, width, height).map((loop) =>
+        LandUnify.simplify(loop, 1.5).map(([x, y]) => [north - y * res, west + x * res]));
+      L.polygon(rings, { color: '#0d3b1e', weight: 5, fill: false, interactive: false }).addTo(mergedFill);
+      L.polygon(rings, { color: '#e9ff70', weight: 2, fill: false, interactive: false, className: 'merged-outline' }).addTo(mergedFill);
+
+      // ลบเส้นแปลงเฉพาะส่วนที่อยู่ในผืนรวม
+      const eraser = toCanvas(LandUnify.dilate(mask, width, height, 1), width, height, '#000000');
+      for (const t of tileImages) {
+        const [w, s, e, n] = t.bbox;
+        const canvas = Object.assign(document.createElement('canvas'), { width: t.image.width, height: t.image.height });
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(t.image, 0, 0);
+        ctx.globalCompositeOperation = 'destination-out';
+        const sx = canvas.width / (e - w), sy = canvas.height / (n - s);
+        ctx.drawImage(eraser, (west - w) * sx, (n - north) * sy, width * res * sx, height * res * sy);
+        L.imageOverlay(canvas.toDataURL(), [[s, w], [n, e]], { pane: 'parcelLines' }).addTo(mergedLines);
+      }
+
+      const tenths = shown.reduce((total, u) => total + u.tenths, 0);
+      const lat = north - (height / 2) * res;
+      const pixelM2 = res * 111320 * Math.cos((lat * Math.PI) / 180) * res * 110574;
+      merged = {
+        pieces: LandUnify.countPieces(mask, width, height, SPECK),
+        areaM2: mask.reduce((n, v) => n + v, 0) * pixelM2,
+        contains(latitude, longitude) {
+          const x = Math.floor((longitude - west) / res), y = Math.floor((north - latitude) / res);
+          return x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] === 1;
+        },
+        popup: () => el('div', {}, el('b', { textContent: 'ผืนรวมตามกลุ่มที่เลือก' }),
+          el('div', { textContent: LandArea.formatArea(tenths) }),
+          el('div', { textContent: LandArea.squareMeters(tenths).toLocaleString('en-US') + ' ตร.ม. (ตามโฉนด)' })),
+      };
+      $('pieces').textContent = merged.pieces > 1 ? `แยกเป็น ${merged.pieces} ผืนที่ไม่ติดกันบนแผนที่` : 'ติดกันเป็นผืนเดียวบนแผนที่';
+    }
+    mergedFill.addTo(map);
+    showLines();
+    window.landUnified = merged;
+    document.body.dataset.unified = 'ready';
+  }
+
+  function clearUnified() {
+    version++;
+    merged = null;
+    window.landUnified = null;
+    mergedFill.removeFrom(map);
+    showLines();
+    delete document.body.dataset.unified;
+  }
+
   function render() {
     map.closePopup();
-    for (const u of units) u.group_[selected.has(u.group) ? 'addTo' : 'removeFrom'](map);
+    // ผืนรวม: ซ่อนสีและหมายเลขรายแปลง (แนวแบ่ง 13 ไร่ยังแสดงตามเดิม)
+    for (const u of units) u.group_[!unified && selected.has(u.group) ? 'addTo' : 'removeFrom'](map);
+    $('parcels').hidden = unified;
+    $('unified').checked = unified;
     for (const s of splitLines) s.layer[s.groups.some((g) => selected.has(g)) ? 'addTo' : 'removeFrom'](map);
 
     // เรียงตามหมายเลขแปลง (แปลงที่แบ่งขาย: ส่วนเสนอขายก่อนส่วนคงเหลือ) ไม่เรียงเลขใหม่ตามตัวกรอง
@@ -178,8 +310,11 @@
     $('total').replaceChildren(
       el('small', { textContent: shown.length ? 'พื้นที่รวมที่เลือก' : 'ยังไม่ได้เลือกกลุ่ม' }),
       el('strong', { textContent: LandArea.formatArea(sum(shown)) }),
-      el('small', { textContent: `${LandArea.squareMeters(sum(shown)).toLocaleString('en-US')} ตร.ม. · ${shown.length} รายการ` })
+      el('small', { textContent: `${LandArea.squareMeters(sum(shown)).toLocaleString('en-US')} ตร.ม. · ${shown.length} รายการ` }),
+      ...(unified ? [el('small', { id: 'pieces' })] : [])
     );
+    if (unified) renderUnified(shown);
+    else clearUnified();
     for (const box of document.querySelectorAll('#groups input')) box.checked = selected.has(box.value);
     for (const button of document.querySelectorAll('#presets button')) {
       const wanted = button.dataset.groups.split(',');
@@ -205,7 +340,8 @@
     LandView.buildQuery(
       available.filter((g) => selected.has(g)),
       withView ? [map.getCenter().lat, map.getCenter().lng] : null,
-      map.getZoom()
+      map.getZoom(),
+      unified
     );
 
   function select(groups) {
@@ -238,7 +374,12 @@
     );
   }
 
-  $('lines').addEventListener('change', (e) => lines[e.target.checked ? 'addTo' : 'removeFrom'](map));
+  $('lines').addEventListener('change', showLines);
+  $('unified').addEventListener('change', (e) => {
+    unified = e.target.checked;
+    render(); // คงตำแหน่งและระดับซูมเดิม
+    history.replaceState(null, '', currentQuery(false));
+  });
   $('toggle').addEventListener('click', () => {
     const collapsed = $('panel').classList.toggle('collapsed');
     $('toggle').textContent = collapsed ? 'แสดง' : 'ซ่อน';

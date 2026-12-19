@@ -17,7 +17,7 @@
     "data:upload:public": "wrangler kv key put data --path dist/data/public.json --binding MAP_DATA --env public --remote",
     "deploy:internal": "npm run build:site && wrangler deploy --env internal",
     "deploy:public": "npm run build:site && wrangler deploy --env public",
-    "test:e2e": "node scripts/build-site.js && node test/e2e.js"
+    "test:e2e": "node scripts/build-site.js && node test/e2e.js && node test/e2e-unified.js"
   },
   "repository": {
     "type": "git",

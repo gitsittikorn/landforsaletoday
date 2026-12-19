@@ -24,11 +24,11 @@
     const c = (q.get('c') || '').split(',').map(Number);
     const z = Number(q.get('z'));
     const valid = c.length === 2 && c.every(Number.isFinite) && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180 && z >= 3 && z <= 21;
-    return { groups: available.filter((g) => groups.includes(g)), center: valid ? c : null, zoom: valid ? z : null };
+    return { groups: available.filter((g) => groups.includes(g)), center: valid ? c : null, zoom: valid ? z : null, unified: q.get('unified') === '1' };
   }
 
-  function buildQuery(groups, center, zoom) {
-    let query = '?groups=' + groups.join(',');
+  function buildQuery(groups, center, zoom, unified) {
+    let query = '?groups=' + groups.join(',') + (unified ? '&unified=1' : '');
     if (center) query += '&c=' + center[0].toFixed(6) + ',' + center[1].toFixed(6) + '&z=' + zoom;
     return query;
   }
