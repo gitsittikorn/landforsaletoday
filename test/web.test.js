@@ -64,8 +64,8 @@ test('จัดประเภทข้อผิดพลาด', () => {
 
 test('หมายเลขแปลงคงที่ตาม parcelOrder ไม่ขึ้นกับลำดับกลุ่ม', () => {
   // โครงสร้างเดียวกับของจริง: กลุ่มเล็กได้หมายเลขท้ายสุด แม้อยู่ก่อนกลุ่มไม่ขาย
-  const sale = ['a', 'b', 'c', 'd', 'e', 'f'];
-  const unsold = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'];
+  const sale = ['a', 'b', 'c', 'd', 'e'];
+  const unsold = ['f', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'];
   const config = {
     expect: { province: 'ก', district: 'ข' },
     groups: [
@@ -88,9 +88,9 @@ test('หมายเลขแปลงคงที่ตาม parcelOrder ไ�
   }));
   const bundle = buildBundle({ config, selected, fills, tiles: [], build: 'internal' });
   const numbers = (groups) => bundle.units.filter((u) => groups.includes(u.group)).map((u) => u.order);
-  assert.deepEqual(numbers(['A', 'B']), [1, 2, 3, 4, 5, 6, 13]);
+  assert.deepEqual(numbers(['A', 'B']), [1, 2, 3, 4, 5, 13]);
   assert.deepEqual(numbers(['B']), [13]);
-  assert.deepEqual(numbers(['C']), [5, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(numbers(['C']), [5, 6, 7, 8, 9, 10, 11, 12]);
   // ภาพและตำแหน่งตัวเลขต้องจับคู่กับแปลงเดิม
   for (const u of bundle.units.filter((x) => x.offered)) assert.deepEqual(u.marker, [u.order, u.order]);
   assert.equal(bundle.units.find((u) => u.parcelNo === 's').color, '#123456');

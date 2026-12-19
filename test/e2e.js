@@ -104,7 +104,7 @@ async function main() {
     }
     await page.goto(BASE + '/?preset=sale');
     await page.locator('body[data-ready]').waitFor();
-    assert.deepEqual((await numbersOn()).legend, [1, 2, 3, 4, 5, 6, 13]);
+    assert.deepEqual((await numbersOn()).legend, [1, 2, 3, 4, 5, 13]);
     for (const u of bundle.units.filter((x) => x.offered)) {
       await page.locator(`.num[title="โฉนด ${u.parcelNo}"]`).first().click({ force: true });
       await page.locator('.leaflet-popup-content b', { hasText: `${u.order}. โฉนด ${u.parcelNo}` }).waitFor();

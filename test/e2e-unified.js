@@ -18,6 +18,7 @@ async function testBuild(browser, build, port) {
   const password = crypto.randomBytes(12).toString('base64url');
   const data = path.join(ROOT, 'dist', 'data', `${build}.json`);
   const bundle = JSON.parse(fs.readFileSync(data, 'utf8'));
+  const everything = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'data', 'internal.json'), 'utf8')).units;
   const state = path.join(ROOT, '.wrangler', 'e2e-' + build);
   fs.rmSync(state, { recursive: true, force: true });
   const put = spawnSync(process.execPath, [WRANGLER, 'kv', 'key', 'put', 'data', '--path', data, '--binding', 'MAP_DATA', '--env', build, '--local', '--persist-to', state], { cwd: ROOT, encoding: 'utf8' });
@@ -73,9 +74,9 @@ async function testBuild(browser, build, port) {
         pieces: window.landUnified.pieces,
         area: window.landUnified.areaM2,
         inside: list.map((u) => window.landUnified.contains(u.marker[0], u.marker[1])),
-      }), bundle.units.map((u) => ({ marker: u.marker })));
+      }), everything.map((u) => ({ marker: u.marker })));
       // แปลงที่เลือกอยู่ในผืนรวมทุกแปลง แปลงที่ไม่ได้เลือกไม่ถูกระบาย
-      bundle.units.forEach((u, i) => assert.equal(check.inside[i], groups.includes(u.group), `${preset}: โฉนด ${u.parcelNo} ${u.tag}`));
+      everything.forEach((u, i) => assert.equal(check.inside[i], groups.includes(u.group), `${preset}: โฉนด ${u.parcelNo} ${u.tag}`));
       const deed = units.reduce((s, u) => s + u.tenths * 0.4, 0);
       const ratio = check.area / deed;
       assert.ok(ratio > 0.95 && ratio < 1.2, `${preset}: พื้นที่บนภาพเทียบโฉนด ${ratio.toFixed(3)}`);

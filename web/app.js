@@ -116,7 +116,7 @@
         html: `<span style="background:${u.color}">${Number(u.order)}</span>`,
         iconSize: u.offered ? [22, 22] : [18, 18],
       }),
-    }).bindPopup(popupFor(u));
+    }).bindPopup(popupFor(u), { autoPanPadding: [56, 24] }); // เว้นที่ให้ปุ่มซูม
     layers.push(marker);
 
     const mask = document.createElement('canvas');
