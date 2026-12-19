@@ -302,7 +302,7 @@ async function paintParcels(points, overlays) {
     // ค่าเฉลี่ยระหว่างพื้นที่ด้านในเส้นกับพื้นที่ที่ขยายแล้ว เทียบกับเนื้อที่ตามโฉนด
     const ratio = (region.pixels.length + count) / 2 / expected;
     if (ratio < 0.8 || ratio > 1.2) return { order: p.order, ratio, fill: null };
-    let segments = [], offeredShare = null;
+    let segments = [], offeredShare = null, partUrls = null, restLabel = null;
     if (p.split) {
       const split = splitRegion(region.pixels, width, p.split.ratio, Math.cos(p.lat * Math.PI / 180));
       // ระบายส่วนคงเหลือเป็นสีเทา โดยคงรูปทรงเดิมของแปลงไว้
@@ -313,6 +313,21 @@ async function paintParcels(points, overlays) {
         if (image.data[i + 3] && !split.isFirst(x, y)) image.data.set(rgb, i);
       }
       octx.putImageData(image, 0, 0);
+      partUrls = [true, false].map(first => {
+        const part = new ImageData(new Uint8ClampedArray(image.data), out.width, out.height);
+        for (let i = 0; i < part.data.length; i += 4) {
+          const x = minX - pad + (i / 4) % out.width, y = minY - pad + Math.floor(i / 4 / out.width);
+          part.data[i + 3] = part.data[i + 3] && split.isFirst(x, y) === first ? 102 : 0; // ความทึบ 0.4
+        }
+        const c = Object.assign(document.createElement('canvas'), { width: out.width, height: out.height });
+        c.getContext('2d').putImageData(part, 0, 0);
+        return c.toDataURL();
+      });
+      const rest = region.pixels.filter(i => !split.isFirst(i % width, Math.floor(i / width)));
+      const mx = rest.reduce((s, i) => s + i % width, 0) / rest.length, my = rest.reduce((s, i) => s + Math.floor(i / width), 0) / rest.length;
+      const away = i => Math.hypot(i % width - mx, Math.floor(i / width) - my);
+      const middle = rest.reduce((a, b) => (away(a) <= away(b) ? a : b));
+      restLabel = [north - (Math.floor(middle / width) + 0.5) * res, west + (middle % width + 0.5) * res];
       offeredShare = region.pixels.filter(i => split.isFirst(i % width, Math.floor(i / width))).length / region.pixels.length;
       segments = split.segments.map(seg => seg.map(([x, y]) => [
         Number((west + (x + 0.5) * res).toFixed(8)), Number((north - (y + 0.5) * res).toFixed(8))]));
@@ -329,6 +344,8 @@ async function paintParcels(points, overlays) {
         url: translucent.toDataURL(),
         segments,
         offeredShare,
+        partUrls,
+        restLabel,
         bounds: [[top - out.height * res, left], [top, left + out.width * res]],
         label: [north - (region.label[1] + 0.5) * res, west + (region.label[0] + 0.5) * res],
       },
@@ -379,4 +396,4 @@ function writeOutputs(dir, records, tiles, meta, splits = []) {
   write('map.html', toMapHtml(records, tiles, splits));
 }
 
-module.exports = { toCsv, toGeoJson, toKml, toMapHtml, writeOutputs, renderMap };
+module.exports = { toCsv, toGeoJson, toKml, toMapHtml, writeOutputs, renderMap, paintParcels, findRegion, splitRegion, COLORS };

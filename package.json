@@ -7,7 +7,17 @@
     "start": "node src/index.js",
     "start:guest": "node src/index.js --guest",
     "test": "node --test test/*.test.js",
-    "map": "node src/render-map.js"
+    "map": "node src/render-map.js",
+    "build:site": "node scripts/build-site.js",
+    "build:data": "node scripts/build-data.js",
+    "build": "npm run build:site && npm run build:data",
+    "set-password": "node scripts/set-password.mjs",
+    "dev": "npm run build:site && wrangler kv key put data --path dist/data/internal.json --binding MAP_DATA --env internal --local && wrangler dev --env internal",
+    "data:upload:internal": "wrangler kv key put data --path dist/data/internal.json --binding MAP_DATA --env internal --remote",
+    "data:upload:public": "wrangler kv key put data --path dist/data/public.json --binding MAP_DATA --env public --remote",
+    "deploy:internal": "npm run build:site && wrangler deploy --env internal",
+    "deploy:public": "npm run build:site && wrangler deploy --env public",
+    "test:e2e": "node scripts/build-site.js && node test/e2e.js"
   },
   "repository": {
     "type": "git",
@@ -22,7 +32,11 @@
   },
   "homepage": "https://github.com/gitsittikorn/landforsaletoday#readme",
   "dependencies": {
+    "leaflet": "^1.9.4",
     "playwright": "^1.66.1"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
 }

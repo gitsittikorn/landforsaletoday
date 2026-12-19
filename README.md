@@ -1,5 +1,9 @@
 # LandsMaps Parcel Collector
 
+มี 2 ส่วน: (1) เครื่องมือเก็บข้อมูลแปลงจาก LandsMaps ในเครื่อง (2) [เว็บแผนที่แบบ Login](#เว็บแผนที่-interactive-land-map) บน Cloudflare Workers
+
+> `config.json` และ `groups.json` มีข้อมูลจริง จึงไม่เก็บใน repo ให้คัดลอกจาก `config.example.json` / `groups.example.json`
+
 เครื่องมือ Playwright สำหรับค้นหาแปลงที่ดินจาก [LandsMaps กรมที่ดิน](https://landsmaps.dol.go.th/) ผ่านหน้าเว็บจริง แล้วรวบรวมพิกัด ตำบล และเนื้อที่ ออกเป็น JSON, CSV, GeoJSON, KML และแผนที่ภาพรวม
 
 ## สิ่งที่ต้องมี
@@ -105,7 +109,7 @@ npm run map -- output-login
 กำหนดใน `config.json`
 
 ```json
-"splits": [{ "parcelNo": "4104", "offeredSquareMeters": 20800 }]
+"splits": [{ "parcelNo": "1001", "offeredSquareMeters": 800 }]
 ```
 
 แล้วรัน `npm run map -- output-login`
@@ -138,8 +142,79 @@ npm run map -- output-login
 | หา element ไม่พบ | เว็บอาจเปลี่ยนหน้าจอ แก้ selector ใน `src/landsmaps.js` (ดู `SEL`) |
 | ต้องการรายละเอียด | ดู `logs/` และ `output/screenshots/error-*.png` |
 
+## เว็บแผนที่ (Interactive Land Map)
+
+### ทำไมไม่ใช้ GitHub Pages
+GitHub Pages ให้บริการไฟล์ static เท่านั้น ตรวจรหัสผ่านฝั่ง server ไม่ได้ ใครรู้ URL ก็โหลดข้อมูลได้ จึงใช้
+
+| ส่วน | อยู่ที่ |
+|---|---|
+| โค้ด และ CI/CD | GitHub + GitHub Actions |
+| ตรวจ Login และส่งไฟล์ | Cloudflare Worker (`worker/`) |
+| session และนับการลองรหัสผิด | Durable Object |
+| ข้อมูลแผนที่ | Workers KV (อัปโหลดจากเครื่องคุณโดยตรง ไม่ผ่าน GitHub) |
+
+### สองชุดที่แยกกันสมบูรณ์
+
+| | `internal` | `public` (ลูกค้า) |
+|---|---|---|
+| กลุ่ม | ทุกกลุ่มใน `groups.json` | เฉพาะ `publicGroups` |
+| ส่วนคงเหลือของแปลงที่แบ่งขาย | แสดง | ไม่ส่งออก |
+| Worker / KV / รหัสผ่าน | `landmap-internal` | `landmap-public` |
+
+ภาพเส้นรูปแปลงในชุด public มีเส้นของแปลงข้างเคียงตามที่ LandsMaps แสดง แต่ไม่มีเลขโฉนดหรือข้อมูลของแปลงเหล่านั้น
+
+### ทดสอบในเครื่อง
+
+```powershell
+npm run build            # dist/site (ไม่มีข้อมูล) และ dist/data/*.json (ข้อมูลส่วนตัว)
+npm run set-password -- dev
+npm run dev              # http://localhost:8787  ผู้ใช้ admin
+```
+
+`build:data` อ่านผลค้นหาจากโฟลเดอร์ใน `sources` ของ `groups.json` ตรวจจังหวัด/อำเภอ และเทียบพื้นที่รวมกับ `expectedArea` (เตือนหากไม่ตรง) หากเพิ่มโฉนดใหม่ต้องค้นหาก่อนด้วย `--config` ที่กำหนด `outputDir` แล้วเพิ่มโฟลเดอร์ใน `sources`
+
+### Deploy ครั้งแรก
+
+```powershell
+npx wrangler login
+npx wrangler kv namespace create MAP_DATA --env internal   # นำ id ไปแทน REPLACE_INTERNAL_KV_ID ใน wrangler.toml
+npx wrangler kv namespace create MAP_DATA --env public     # แทน REPLACE_PUBLIC_KV_ID
+npm run build
+npm run deploy:internal
+npm run deploy:public
+npm run set-password -- internal
+npm run set-password -- public
+npm run data:upload:internal
+npm run data:upload:public
+```
+
+ก่อนตั้งรหัสผ่าน เว็บจะปฏิเสธการ Login ทุกครั้ง
+
+### Deploy อัตโนมัติด้วย GitHub Actions
+ตั้งค่าใน repo: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` และ variable `DEPLOY_ENABLED` = `true` จากนั้น push เข้า `main` จะทดสอบแล้ว deploy โค้ด (ข้อมูลยังอัปโหลดจากเครื่องด้วย `data:upload:*`)
+
+### การแชร์มุมมอง
+
+| พารามิเตอร์ | ตัวอย่าง |
+|---|---|
+| `groups` | `?groups=A,B` |
+| `preset` | `?preset=big`, `small`, `sale`, `all` |
+| `c`, `z` (กึ่งกลางและระดับซูม) | `?groups=A&c=8.0,98.0&z=17` |
+
+ผู้รับลิงก์ต้อง Login ก่อน แล้วจะไปที่มุมมองนั้น
+
+### ความปลอดภัย
+- ทุกคำขอผ่าน Worker ก่อน (`run_worker_first`) มีเพียงหน้า Login และ CSS ของมันที่เปิดได้โดยไม่มี session
+- รหัสผ่านเก็บเป็นแฮช PBKDF2-SHA256 ใน Worker secret ไม่อยู่ในโค้ดหรือ repo
+- cookie `__Host-lm_session`: HttpOnly, Secure, SameSite=Lax, อายุ 3600 วินาที (ไม่ต่ออายุ) เก็บเฉพาะ token สุ่ม
+- Logout ลบ session ฝั่ง server
+- รหัสผิด 5 ครั้งต่อ IP (หรือรวม 100 ครั้ง) ใน 15 นาที จะถูกพักชั่วคราว
+- ผู้ที่ Login แล้วบันทึกข้อมูลหรือจับภาพหน้าจอได้ ระบบป้องกันได้เฉพาะคนที่ไม่มีรหัสผ่าน
+
 ## ทดสอบ
 
 ```powershell
-npm test
+npm test            # unit test (auth, กลุ่ม, พื้นที่, URL)
+npm run test:e2e    # Worker ในเครื่อง + Chrome ต้อง npm run build ก่อน
 ```

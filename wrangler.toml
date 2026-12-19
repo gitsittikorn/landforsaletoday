@@ -1,0 +1,31 @@
+# สอง environment แยกกันสมบูรณ์: internal (ข้อมูลครบ) และ public (สำหรับลูกค้า)
+# ก่อน deploy ครั้งแรก สร้าง KV แล้วใส่ id แทนค่า REPLACE_... (ดู README)
+name = "landmap"
+main = "worker/index.js"
+compatibility_date = "2026-09-01"
+preview_urls = false
+
+[assets]
+directory = "dist/site"
+binding = "ASSETS"
+run_worker_first = true   # ห้ามปิด: ไม่เช่นนั้นไฟล์จะถูกส่งโดยไม่ตรวจ Login
+html_handling = "none"
+not_found_handling = "none"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AuthStore"]
+
+[env.internal]
+name = "landmap-internal"
+workers_dev = true
+vars = { ADMIN_USERNAME = "admin" }
+kv_namespaces = [{ binding = "MAP_DATA", id = "REPLACE_INTERNAL_KV_ID" }]
+durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }
+
+[env.public]
+name = "landmap-public"
+workers_dev = true
+vars = { ADMIN_USERNAME = "admin" }
+kv_namespaces = [{ binding = "MAP_DATA", id = "REPLACE_PUBLIC_KV_ID" }]
+durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }

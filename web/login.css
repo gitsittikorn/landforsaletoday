@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px;
+  font-family: "Leelawadee UI", "Noto Sans Thai", Thonburi, system-ui, sans-serif; color: #16251f;
+  background: radial-gradient(circle at 30% 20%, #2d6a50, #10251c 70%); }
+main { width: 100%; max-width: 360px; background: #fbfaf7; border-top: 3px solid #b79a5b; border-radius: 16px; padding: 32px 28px; box-shadow: 0 24px 60px #0007; }
+h1 { font-size: 22px; margin: 0; }
+.sub { margin: 4px 0 20px; color: #66756e; font-size: 14px; }
+.error { color: #a12d2d; font-size: 14px; margin: 0 0 12px; }
+.error:empty { display: none; }
+label { display: block; font-size: 13px; margin: 12px 0 4px; }
+input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #d8d3c6; border-radius: 8px; background: #fff; }
+input:focus-visible, button:focus-visible { outline: 2px solid #b79a5b; outline-offset: 2px; }
+button { width: 100%; margin-top: 22px; font: inherit; padding: 11px; border: 0; border-radius: 8px; background: #1f4d3a; color: #fff; cursor: pointer; }

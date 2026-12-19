@@ -1,0 +1,15 @@
+'use strict';
+// Static build (ไม่มีข้อมูลแปลงที่ดิน) -> dist/site
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const out = path.join(ROOT, 'dist', 'site');
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
+for (const name of ['index.html', 'app.js', 'app.css', 'area.js', 'view.js', 'login.html', 'login.css']) {
+  fs.copyFileSync(path.join(ROOT, 'web', name), path.join(out, name));
+}
+const leaflet = path.dirname(require.resolve('leaflet/dist/leaflet.js'));
+for (const name of ['leaflet.js', 'leaflet.css']) fs.copyFileSync(path.join(leaflet, name), path.join(out, 'vendor', name));
+console.log('สร้าง dist/site แล้ว');
