@@ -126,3 +126,33 @@ test('ชื่อผู้ใช้ผิด, ต่าง origin, ยังไ
   env.ADMIN_PASSWORD_HASH = undefined;
   assert.equal((await post('/login', good, { ip: '3.3.3.3' })).status, 503);
 });
+
+test('โควตาหรือระบบขัดข้อง: บอกประเภท และไม่ปล่อยข้อมูล', async () => {
+  const { get, post, env } = await setup();
+  const cookie = (await post('/login', good)).headers.get('Set-Cookie').split(';')[0];
+  env.MAP_DATA.get = async () => { throw new Error('KV get() limit exceeded for the day.'); };
+  const quota = await get('/api/data', cookie);
+  assert.equal(quota.status, 429);
+  assert.deepEqual(await quota.json(), { error: 'quota' });
+  env.AUTH.get = () => ({ session: async () => { throw new Error('internal secret detail'); } });
+  for (const path of ['/api/data', '/', '/app.js']) {
+    const r = await get(path, cookie);
+    assert.equal(r.status, 503, path);
+    assert.doesNotMatch(await r.text(), /map-data|asset:|internal secret/);
+  }
+});
+
+test('แจ้งเมื่อ session หมดอายุ', async () => {
+  const { get } = await setup();
+  assert.match((await get('/', '__Host-lm_session=' + 'a'.repeat(64))).headers.get('Location'), /reason=expired/);
+  assert.match(await (await get('/login?reason=expired')).text(), /เซสชันหมดอายุ|&#/);
+});
+
+test('บังคับ HTTPS', async () => {
+  const [{ handle }] = await load();
+  const { env } = await setup();
+  const get = await handle(new Request('http://map.example/login?next=/'), env);
+  assert.equal(get.status, 301);
+  assert.equal(get.headers.get('Location'), 'https://map.example/login?next=/');
+  assert.equal((await handle(new Request('http://map.example/login', { method: 'POST' }), env)).status, 403);
+});

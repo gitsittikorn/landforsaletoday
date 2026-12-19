@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView */
+/* global L, LandArea, LandView, LandNotice */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -7,14 +7,48 @@
     node.append(...children);
     return node;
   };
-  const toLogin = () => location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search));
+  const toLogin = (reason) =>
+    location.replace('/login?' + (reason ? 'reason=' + reason + '&' : '') + 'next=' + encodeURIComponent(location.pathname + location.search));
+
+  // modal แจ้งสาเหตุ: kind เป็นชื่อใน LandNotice.NOTICES หรือ 'help' (แสดงทุกสาเหตุ)
+  function notify(kind, code = '') {
+    const help = kind === 'help';
+    const notice = help ? { title: 'ใช้งานไม่ได้ เกิดจากอะไรได้บ้าง', cause: '', action: '' } : LandNotice.NOTICES[kind];
+    $('notice').dataset.kind = kind;
+    $('notice-title').textContent = notice.title;
+    $('notice-cause').textContent = notice.cause;
+    $('notice-action').textContent = notice.action;
+    $('notice-code').textContent = code ? 'รหัส: ' + code : '';
+    const all = help
+      ? [...Object.values(LandNotice.NOTICES),
+         { title: 'ถูกพากลับหน้า Login', cause: 'เข้าใช้ได้ครั้งละ 1 ชั่วโมง', action: 'เข้าสู่ระบบใหม่' },
+         { title: 'Login ไม่ได้ชั่วคราว', cause: 'ใส่รหัสผิด 5 ครั้งภายใน 15 นาที', action: 'รอ 15 นาที' },
+         { title: 'เห็นหน้า error ของ Cloudflare (เช่น 1027)', cause: 'ถึงโควตาของวันนี้', action: 'ลองใหม่หลัง 07:00 น.' }]
+      : [];
+    $('notice-all').replaceChildren(...all.map((n) => el('li', {}, el('b', { textContent: n.title }), el('span', { textContent: n.cause + ' · ' + n.action }))));
+    if (!$('notice').open) $('notice').showModal();
+  }
+  $('notice-close').addEventListener('click', () => $('notice').close());
+  $('notice-retry').addEventListener('click', () => location.reload());
+  $('help').addEventListener('click', () => notify('help'));
+  window.addEventListener('offline', () => notify('offline'));
+  window.addEventListener('online', () => $('notice').dataset.kind === 'offline' && $('notice').close());
+
   const getJson = async (url) => {
-    const response = await fetch(url, { credentials: 'same-origin' });
+    let response;
+    try {
+      response = await fetch(url, { credentials: 'same-origin' });
+    } catch {
+      throw Object.assign(new Error('เชื่อมต่อไม่ได้'), { kind: 'offline' });
+    }
     if (response.status === 401) {
-      toLogin();
+      toLogin('expired');
       return new Promise(() => {});
     }
-    if (!response.ok) throw new Error('HTTP ' + response.status);
+    if (!response.ok) {
+      const kind = LandNotice.classify(response.status, await response.text().catch(() => ''));
+      throw Object.assign(new Error('HTTP ' + response.status), { kind });
+    }
     return response.json();
   };
 
@@ -26,12 +60,13 @@
     const session = await getJson('/api/session');
     // session หมดอายุ: กลับหน้า Login (ตรวจซ้ำเมื่อกลับมาที่แท็บ เพราะตัวจับเวลาอาจหยุดตอนพักเครื่อง)
     const expiresAt = Date.now() + session.expiresIn * 1000;
-    const checkExpiry = () => Date.now() >= expiresAt && toLogin();
-    setTimeout(toLogin, session.expiresIn * 1000);
+    const checkExpiry = () => Date.now() >= expiresAt && toLogin('expired');
+    setTimeout(() => toLogin('expired'), session.expiresIn * 1000);
     document.addEventListener('visibilitychange', checkExpiry);
     data = await getJson('/api/data');
   } catch (error) {
     $('total').textContent = 'โหลดข้อมูลไม่สำเร็จ (' + error.message + ')';
+    notify(error.kind || 'server', error.message);
     return;
   }
 
@@ -41,9 +76,12 @@
 
   const map = L.map('map', { maxZoom: 21, zoomSnap: 0.25, zoomControl: false });
   L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 21, maxNativeZoom: 18, attribution: 'ภาพถ่าย: Esri World Imagery | เส้นแปลง: LandsMaps กรมที่ดิน',
   }).addTo(map);
+  // เตือนครั้งเดียวเมื่อภาพดาวเทียมโหลดไม่ได้หลายแผ่น
+  let tileFailures = 0;
+  satellite.on('tileerror', () => ++tileFailures === 6 && navigator.onLine && !$('notice').open && notify('tiles'));
   map.createPane('fills').style.zIndex = 350;
   map.createPane('parcelLines').style.zIndex = 360;
 

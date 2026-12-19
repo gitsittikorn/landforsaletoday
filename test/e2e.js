@@ -138,6 +138,39 @@ async function main() {
     }
     console.log('ผ่าน: ลิงก์แชร์มุมมอง และ tablet/mobile');
 
+    // modal แจ้งสาเหตุ (จำลองคำตอบของเซิร์ฟเวอร์)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BASE + '/');
+    await ready();
+    await page.click('#help');
+    assert.ok((await page.locator('#notice-all li').count()) >= 8);
+    await shot('notice-help');
+    await page.click('#notice-close');
+    const kinds = [['quota', 429, '{"error":"quota"}'], ['cpu', 503, 'error code: 1102'], ['nodata', 503, '{"error":"no-data"}'], ['server', 500, 'x']];
+    for (const [kind, status, body] of kinds) {
+      await page.route('**/api/data', (r) => r.fulfill({ status, body }));
+      await page.goto(BASE + '/');
+      await page.locator('#notice[open]').waitFor();
+      assert.equal(await page.locator('#notice').getAttribute('data-kind'), kind);
+      if (kind === 'quota') await shot('notice-quota');
+      await page.unroute('**/api/data');
+    }
+    await page.route('**/World_Imagery/**', (r) => r.abort());
+    await page.goto(BASE + '/');
+    await page.locator('#notice[data-kind=tiles][open]').waitFor();
+    await page.unroute('**/World_Imagery/**');
+    await page.goto(BASE + '/');
+    await ready();
+    await context.setOffline(true);
+    await page.locator('#notice[data-kind=offline][open]').waitFor();
+    await context.setOffline(false);
+
+    await page.locator('#notice:not([open])').waitFor({ state: 'attached' });
+    console.log('ผ่าน: modal แจ้งสาเหตุ');
+    errors.length = 0; // ข้อความ error จากการจำลองข้างบน
+    await page.goto(BASE + '/');
+    await ready();
+
     await page.click('text=ออกจากระบบ');
     await page.waitForURL(/\/login/);
     assert.equal((await context.request.get(BASE + '/api/data')).status(), 401);

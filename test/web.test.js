@@ -50,3 +50,13 @@ test('ชุดข้อมูล public ไม่มีแปลงและข
   assert.doesNotMatch(JSON.stringify(pub), /rest|คงเหลือ|INTERNAL-ONLY|"2"/);
   assert.throws(() => selectRecords(config, [record('1')]), /ยังไม่มีข้อมูล/);
 });
+
+test('จัดประเภทข้อผิดพลาด', () => {
+  const { classify, NOTICES } = require('../web/notice');
+  assert.equal(classify(503, '{"error":"no-data"}'), 'nodata');
+  assert.equal(classify(429, '{"error":"quota"}'), 'quota');
+  assert.equal(classify(429, 'error code: 1027'), 'quota');
+  assert.equal(classify(503, 'error code: 1102'), 'cpu');
+  assert.equal(classify(500, '<html>'), 'server');
+  for (const kind of ['quota', 'cpu', 'nodata', 'offline', 'server', 'tiles']) assert.ok(NOTICES[kind].action);
+});

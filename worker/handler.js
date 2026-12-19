@@ -42,8 +42,32 @@ async function loginPage(env, url, { status = 200, message = '', next, headers =
   return reply(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', ...headers } });
 }
 
+/** ข้อผิดพลาดจาก KV / Durable Object: บอกแค่ประเภท ไม่ส่งรายละเอียดภายในออกไป */
+export const errorKind = (error) => (/limit|exceeded|quota/i.test(String(error?.message)) ? 'quota' : 'server');
+
 export async function handle(request, env) {
+  try {
+    return await route(request, env);
+  } catch (error) {
+    // ปฏิเสธเสมอเมื่อระบบผิดพลาด ไม่ปล่อยไฟล์หรือข้อมูลออกไป
+    const kind = errorKind(error);
+    console.error(kind, error?.message);
+    const status = kind === 'quota' ? 429 : 503;
+    const message = kind === 'quota' ? 'ใช้งานถึงโควตาของวันนี้แล้ว กรุณาลองใหม่หลัง 07:00 น.' : 'ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง';
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return loginPage(env, url, { status, message, next: '/' });
+    return reply(JSON.stringify({ error: kind }), { status, headers: { 'Content-Type': 'application/json' } });
+  }
+}
+
+async function route(request, env) {
   const url = new URL(request.url);
+  // บังคับ HTTPS: ไม่ให้รหัสผ่านถูกส่งแบบไม่เข้ารหัส (ยกเว้นตอนพัฒนาในเครื่อง)
+  if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return reply('HTTPS required', { status: 403 });
+    url.protocol = 'https:';
+    return reply(null, { status: 301, headers: { Location: url.href } });
+  }
   const store = env.AUTH.get(env.AUTH.idFromName('auth'));
   const token = readCookie(request);
   const path = url.pathname;
@@ -79,10 +103,15 @@ export async function handle(request, env) {
   if (PUBLIC_PATHS.has(path)) return withHeaders(await env.ASSETS.fetch(request));
 
   const seconds = await store.session(token);
-  if (path === '/login') return seconds ? redirect(safeNext(url.searchParams.get('next'))) : loginPage(env, url);
+  if (path === '/login') {
+    if (seconds) return redirect(safeNext(url.searchParams.get('next')));
+    const expired = url.searchParams.get('reason') === 'expired';
+    return loginPage(env, url, { message: expired ? 'เซสชันหมดอายุ (เข้าใช้ได้ครั้งละ 1 ชั่วโมง) กรุณาเข้าสู่ระบบใหม่' : '' });
+  }
   if (!seconds) {
     const wantsPage = path === '/' || path === '/index.html';
-    if (wantsPage) return redirect('/login?next=' + encodeURIComponent(safeNext(path + url.search)));
+    // มี cookie แต่ไม่มี session แล้ว = หมดอายุ
+    if (wantsPage) return redirect('/login?' + (token ? 'reason=expired&' : '') + 'next=' + encodeURIComponent(safeNext(path + url.search)));
     return reply('{"error":"unauthorized"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
   }
 
@@ -90,7 +119,7 @@ export async function handle(request, env) {
   if (path === '/api/session') return reply(JSON.stringify({ expiresIn: seconds }), { headers: json });
   if (path === '/api/data') {
     const data = await env.MAP_DATA.get('data', 'stream');
-    return data ? reply(data, { headers: json }) : reply('{"error":"ยังไม่ได้อัปโหลดข้อมูล"}', { status: 503, headers: json });
+    return data ? reply(data, { headers: json }) : reply('{"error":"no-data"}', { status: 503, headers: json });
   }
   const assetPath = path === '/' ? '/index.html' : path;
   return withHeaders(await env.ASSETS.fetch(new Request(new URL(assetPath, url), request)));

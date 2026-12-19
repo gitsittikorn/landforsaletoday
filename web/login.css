@@ -11,3 +11,6 @@ label { display: block; font-size: 13px; margin: 12px 0 4px; }
 input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #d8d3c6; border-radius: 8px; background: #fff; }
 input:focus-visible, button:focus-visible { outline: 2px solid #b79a5b; outline-offset: 2px; }
 button { width: 100%; margin-top: 22px; font: inherit; padding: 11px; border: 0; border-radius: 8px; background: #1f4d3a; color: #fff; cursor: pointer; }
+details { margin-top: 18px; font-size: 13px; color: #66756e; }
+summary { cursor: pointer; }
+ul { padding-left: 18px; margin: 8px 0 0; line-height: 1.6; }

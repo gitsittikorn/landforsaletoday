@@ -33,6 +33,7 @@
       <ol id="legend"></ol>
     </section>
     <p class="note">สีแปลงและแนวแบ่งเป็นการประมาณเพื่อประกอบการเสนอขายเบื้องต้น ไม่ใช่แนวเขตจากการรังวัดของกรมที่ดิน ใช้อ้างอิงทางกฎหมายไม่ได้</p>
+    <button id="help" type="button" class="link">ใช้งานไม่ได้? ดูสาเหตุที่เป็นไปได้</button>
     <footer>
       <button id="share" type="button">คัดลอกลิงก์มุมมองนี้</button>
       <form method="post" action="/logout"><button type="submit">ออกจากระบบ</button></form>
@@ -40,7 +41,20 @@
   </div>
 </aside>
 
+<dialog id="notice" aria-labelledby="notice-title">
+  <h2 id="notice-title"></h2>
+  <p id="notice-cause"></p>
+  <p id="notice-action"></p>
+  <ul id="notice-all"></ul>
+  <small id="notice-code"></small>
+  <div class="actions">
+    <button type="button" id="notice-retry">โหลดหน้าใหม่</button>
+    <button type="button" id="notice-close">ปิด</button>
+  </div>
+</dialog>
+
 <script src="/vendor/leaflet.js"></script>
+<script src="/notice.js"></script>
 <script src="/area.js"></script>
 <script src="/view.js"></script>
 <script src="/app.js"></script>

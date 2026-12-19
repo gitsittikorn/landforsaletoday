@@ -20,12 +20,12 @@ new_sqlite_classes = ["AuthStore"]
 name = "landmap-internal"
 workers_dev = true
 vars = { ADMIN_USERNAME = "admin" }
-kv_namespaces = [{ binding = "MAP_DATA", id = "REPLACE_INTERNAL_KV_ID" }]
+kv_namespaces = [{ binding = "MAP_DATA", id = "0c15f04f615e4ed98ac1bcbfcdb2820b" }]
 durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }
 
 [env.public]
 name = "landmap-public"
 workers_dev = true
 vars = { ADMIN_USERNAME = "admin" }
-kv_namespaces = [{ binding = "MAP_DATA", id = "REPLACE_PUBLIC_KV_ID" }]
+kv_namespaces = [{ binding = "MAP_DATA", id = "8314ad97bff2458090c865fe116c9af6" }]
 durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }

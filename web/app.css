@@ -42,3 +42,17 @@ footer > * { flex: 1; margin: 0; }
   .leaflet-control-attribution { font-size: 9px; max-width: 70vw; }
   .leaflet-bottom { display: none; }
 }
+
+.link { border: 0; background: none; padding: 0 16px 10px; font-size: 12px; text-decoration: underline; color: var(--muted); }
+#notice { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 20px 22px; width: min(420px, calc(100vw - 32px)); max-height: 85vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
+#notice::backdrop { background: #0a1a12aa; }
+#notice h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
+#notice p { margin: 6px 0; font-size: 14px; }
+#notice p:empty, #notice ul:empty { display: none; }
+#notice ul { padding: 0; margin: 8px 0; list-style: none; }
+#notice li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+#notice li b, #notice li span { display: block; }
+#notice li span { color: var(--muted); }
+.actions { display: flex; gap: 8px; margin-top: 14px; }
+.actions button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+#notice-retry { background: var(--accent); border-color: var(--accent); color: #fff; }
