@@ -125,7 +125,7 @@
       mask.height = img.height;
       mask.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
     });
-    return { ...u, layers, mask, loaded, group_: L.layerGroup(layers) };
+    return { ...u, pin: marker, layers, mask, loaded, group_: L.layerGroup(layers) };
   });
 
   const splitLines = data.splitLines.map((s) => ({
@@ -296,6 +296,23 @@
     delete document.body.dataset.unified;
   }
 
+  // หมุดที่ซ้อนกันตอนซูมออกจะถูกแยกออก มีเส้นชี้กลับตำแหน่งจริง
+  const leaders = L.layerGroup().addTo(map);
+  function declutter() {
+    leaders.clearLayers();
+    if (unified) return;
+    const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order);
+    const zoom = map.getZoom();
+    const points = shown.map((u) => ({ ...map.project(u.marker, zoom), size: u.offered ? 22 : 18 }));
+    LandView.spread(points).forEach((p, i) => {
+      const moved = Math.hypot(p.x - points[i].x, p.y - points[i].y) > 1;
+      const at = moved ? map.unproject([p.x, p.y], zoom) : shown[i].marker;
+      shown[i].pin.setLatLng(at);
+      if (moved) leaders.addLayer(L.polyline([shown[i].marker, at], { color: '#fff', weight: 1.5, interactive: false, className: 'leader' }));
+    });
+  }
+  map.on('zoomend', declutter);
+
   function render() {
     map.closePopup();
     // ผืนรวม: ซ่อนสีและหมายเลขรายแปลง (แนวแบ่ง 13 ไร่ยังแสดงตามเดิม)
@@ -315,6 +332,7 @@
     );
     if (unified) renderUnified(shown);
     else clearUnified();
+    declutter();
     for (const box of document.querySelectorAll('#groups input')) box.checked = selected.has(box.value);
     for (const button of document.querySelectorAll('#presets button')) {
       const wanted = button.dataset.groups.split(',');

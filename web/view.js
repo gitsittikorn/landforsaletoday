@@ -33,7 +33,30 @@
     return query;
   }
 
-  const api = { PRESETS, parseView, buildQuery };
+  /** ดันหมุดที่ซ้อนกันออกจากกัน: points = [{x, y, size}] หน่วยพิกเซล คืนตำแหน่งใหม่ตามลำดับเดิม */
+  function spread(points, gap = 2) {
+    const out = points.map((p) => ({ x: p.x, y: p.y }));
+    for (let round = 0; round < 200; round++) {
+      let moved = false;
+      for (let i = 0; i < out.length; i++) {
+        for (let j = i + 1; j < out.length; j++) {
+          const need = (points[i].size + points[j].size) / 2 + gap;
+          let dx = out[j].x - out[i].x, dy = out[j].y - out[i].y;
+          let d = Math.hypot(dx, dy);
+          if (d >= need - 0.01) continue;
+          if (d < 0.01) { dx = 1; dy = 0; d = 1; } // ตำแหน่งเดียวกันพอดี
+          const push = (need - Math.min(d, need)) / 2;
+          out[i].x -= (dx / d) * push; out[i].y -= (dy / d) * push;
+          out[j].x += (dx / d) * push; out[j].y += (dy / d) * push;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return out;
+  }
+
+  const api = { PRESETS, parseView, buildQuery, spread };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandView = api;
 })(this);

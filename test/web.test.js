@@ -130,3 +130,11 @@ test('พารามิเตอร์ unified', () => {
   assert.equal(parseView(buildQuery(['A'], null, 0, true), ['A']).unified, true);
   assert.doesNotMatch(buildQuery(['A'], null, 0, false), /unified/);
 });
+
+test('spread แยกหมุดที่ซ้อนกันและไม่ขยับหมุดที่ห่างอยู่แล้ว', () => {
+  const { spread } = require('../web/view');
+  const points = [{ x: 0, y: 0, size: 22 }, { x: 0, y: 0, size: 22 }, { x: 5, y: 3, size: 22 }, { x: 200, y: 200, size: 18 }];
+  const out = spread(points);
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) >= 23.9);
+  assert.deepEqual(out[3], { x: 200, y: 200 });
+});

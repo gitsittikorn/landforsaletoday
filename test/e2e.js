@@ -134,6 +134,28 @@ async function main() {
     await page.uncheck('#groups input[value=D]');
     console.log('ผ่าน: preset, checkbox, legend, พื้นที่รวม, URL');
 
+    // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
+    const overlaps = () => page.evaluate(() => {
+      const c = [...document.querySelectorAll('.num span')].map((n) => n.getBoundingClientRect());
+      let n = 0;
+      c.forEach((a, i) => c.slice(i + 1).forEach((b) => {
+        if (Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) < (a.width + b.width) / 2 - 1) n++;
+      }));
+      return n;
+    });
+    for (const preset of ['sale', 'all']) {
+      await page.click(`[data-preset=${preset}]`);
+      for (let step = 0; step < 4; step++) {
+        assert.equal(await overlaps(), 0, `หมุดซ้อนกัน (${preset} ซูมออก ${step})`);
+        if (step === 2) await shot('zoomed-out-' + preset);
+        await page.click('.leaflet-control-zoom-out');
+        await page.waitForTimeout(600);
+      }
+    }
+    await page.goto(BASE + '/');
+    await ready();
+    console.log('ผ่าน: หมุดไม่ซ้อนกัน');
+
     // ทุกแปลงต้องอยู่ในจอหลัง fit และคลิกตัวเลขต้องได้ popup ของแปลงนั้น
     await page.click('[data-preset=all]');
     for (let i = 0; i < bundle.units.length; i++) {
