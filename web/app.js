@@ -172,7 +172,8 @@
     for (const u of units) u.group_[selected.has(u.group) ? 'addTo' : 'removeFrom'](map);
     for (const s of splitLines) s.layer[s.groups.some((g) => selected.has(g)) ? 'addTo' : 'removeFrom'](map);
 
-    const shown = units.filter((u) => selected.has(u.group));
+    // เรียงตามหมายเลขแปลง (แปลงที่แบ่งขาย: ส่วนเสนอขายก่อนส่วนคงเหลือ) ไม่เรียงเลขใหม่ตามตัวกรอง
+    const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order || b.offered - a.offered);
     const sum = (list) => list.reduce((total, u) => total + u.tenths, 0);
     $('total').replaceChildren(
       el('small', { textContent: shown.length ? 'พื้นที่รวมที่เลือก' : 'ยังไม่ได้เลือกกลุ่ม' }),

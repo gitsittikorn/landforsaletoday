@@ -39,5 +39,11 @@
   "publicGroups": [
     "A",
     "B"
-  ]
+  ],
+  "parcelOrder": {
+    "1001": 1,
+    "1002": 2,
+    "1003": 3
+  },
+  "parcelColors": {}
 }

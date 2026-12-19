@@ -23,17 +23,13 @@ async function main() {
   const tiles = [...new Map(sources.flatMap((s) => s.tiles).map((t) => [t.bbox.join(','), t])).values()];
   const selected = selectRecords(config, records);
 
-  const points = selected.map(({ record, order }) => {
+  const points = selected.map(({ record, order, color }) => {
     const split = config.splits.find((s) => String(s.parcelNo) === record.parcelNo);
     return {
-      order, color: '#000000', lat: record.latitude, lon: record.longitude, squareMeters: record.area.squareMeters,
+      order, color, lat: record.latitude, lon: record.longitude, squareMeters: record.area.squareMeters,
       split: split ? { ratio: split.offeredSquareMeters / record.area.squareMeters, remainderColor: UNSOLD_COLOR } : null,
     };
   });
-  // สีของแต่ละแปลงต้องตรงกับที่ buildBundle กำหนด
-  const { COLORS } = require('../src/export');
-  selected.forEach(({ group }, i) => (points[i].color = group.offered === false ? UNSOLD_COLOR : COLORS[i % COLORS.length]));
-
   const browser = await chromium.launch({ channel: 'chrome' });
   let fills;
   try {
@@ -43,8 +39,9 @@ async function main() {
   } finally {
     await browser.close();
   }
+  const recordByOrder = new Map(selected.map((s) => [s.order, s.record]));
   for (const f of fills) {
-    const { record } = selected[f.order - 1];
+    const record = recordByOrder.get(f.order);
     console.log(`โฉนด ${record.parcelNo}: ${f.fill ? 'ระบายสี' : 'ไม่สำเร็จ'} (${f.ratio ? Math.round(f.ratio * 100) + '%' : '-'})`);
   }
 

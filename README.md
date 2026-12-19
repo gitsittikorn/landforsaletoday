@@ -174,6 +174,10 @@ npm run dev              # http://localhost:8787  ผู้ใช้ admin
 
 `build:data` อ่านผลค้นหาจากโฟลเดอร์ใน `sources` ของ `groups.json` ตรวจจังหวัด/อำเภอ และเทียบพื้นที่รวมกับ `expectedArea` (เตือนหากไม่ตรง) หากเพิ่มโฉนดใหม่ต้องค้นหาก่อนด้วย `--config` ที่กำหนด `outputDir` แล้วเพิ่มโฟลเดอร์ใน `sources`
 
+### หมายเลขแปลงและสี
+
+ใน `groups.json`: `parcelOrder` กำหนดหมายเลขคงที่ตามเลขโฉนด (ต้องครบทุกแปลงและไม่ซ้ำ) ไม่ขึ้นกับลำดับกลุ่มหรือการกรอง ส่วน `parcelColors` (ไม่บังคับ) กำหนดสีเฉพาะแปลง ค่าปกติใช้สีตามหมายเลข หลังแก้ให้รัน `npm run build` แล้ว `npm run data:upload:internal` / `data:upload:public`
+
 ### Deploy ครั้งแรก
 
 ```powershell

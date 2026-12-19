@@ -90,6 +90,29 @@ async function main() {
 
     assert.deepEqual(await state(), expected(['A']));
     await shot('desktop-A');
+
+    // หมายเลขบน marker, legend และ popup ต้องตรงกับหมายเลขของแปลง และไม่เปลี่ยนตามตัวกรอง
+    const numbersOn = async () => ({
+      markers: (await page.locator('.num span').allInnerTexts()).map(Number).sort((a, b) => a - b),
+      legend: (await page.locator('#legend b').allInnerTexts()).map((t) => Number(t.split('.')[0])),
+    });
+    for (const groups of [['A'], ['B'], ['C'], ['A', 'B'], ['A', 'B', 'C']]) {
+      await page.goto(BASE + '/?groups=' + groups.join(','));
+      await page.locator('body[data-ready]').waitFor();
+      const want = bundle.units.filter((u) => groups.includes(u.group)).map((u) => u.order).sort((a, b) => a - b);
+      assert.deepEqual(await numbersOn(), { markers: want, legend: want }, 'หมายเลข ' + groups);
+    }
+    await page.goto(BASE + '/?preset=sale');
+    await page.locator('body[data-ready]').waitFor();
+    assert.deepEqual((await numbersOn()).legend, [1, 2, 3, 4, 5, 6, 13]);
+    for (const u of bundle.units.filter((x) => x.offered)) {
+      await page.locator(`.num[title="โฉนด ${u.parcelNo}"]`).first().click({ force: true });
+      await page.locator('.leaflet-popup-content b', { hasText: `${u.order}. โฉนด ${u.parcelNo}` }).waitFor();
+      await page.click('.leaflet-popup-close-button');
+    }
+    console.log('ผ่าน: หมายเลขแปลงคงที่');
+    await page.goto(BASE + '/');
+    await page.locator('body[data-ready]').waitFor();
     for (const [preset, groups] of [['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'C']], ['big', ['A']]]) {
       await page.click(`[data-preset=${preset}]`);
       assert.deepEqual(await state(), expected(groups), preset);

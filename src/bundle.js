@@ -5,7 +5,20 @@ const { COLORS } = require('./export');
 
 const UNSOLD_COLOR = '#d9d9d9';
 
-/** ลำดับแปลงตามกลุ่มใน groups.json ใช้เป็นหมายเลขบนแผนที่ */
+/** หมายเลขแปลงคงที่จาก config.parcelOrder (ไม่ขึ้นกับลำดับกลุ่ม) */
+function orderOf(config, parcelNo) {
+  const order = config.parcelOrder?.[parcelNo];
+  if (!Number.isInteger(order) || order < 1) throw new Error(`ยังไม่ได้กำหนดหมายเลขของโฉนด ${parcelNo} ใน parcelOrder`);
+  return order;
+}
+
+/** สีของแปลง: กลุ่มไม่ขายเป็นสีเทา กลุ่มขายใช้ parcelColors ก่อน แล้วจึงสีตามหมายเลข */
+function colorOf(config, group, parcelNo, order) {
+  if (group.offered === false) return UNSOLD_COLOR;
+  return config.parcelColors?.[parcelNo] ?? COLORS[(order - 1) % COLORS.length];
+}
+
+/** รวมข้อมูลของทุกแปลงในกลุ่ม เรียงตามหมายเลขแปลง */
 function selectRecords(config, records) {
   const byNo = new Map(records.map((r) => [r.parcelNo, r]));
   const selected = [];
@@ -17,10 +30,13 @@ function selectRecords(config, records) {
       if (record.province !== config.expect.province || record.district !== config.expect.district) {
         throw new Error(`โฉนด ${no} อยู่ ${record.district} ${record.province} ไม่ตรงกับที่กำหนด`);
       }
-      selected.push({ group, record, order: selected.length + 1 });
+      const order = orderOf(config, record.parcelNo);
+      const other = selected.find((s) => s.order === order);
+      if (other) throw new Error(`หมายเลข ${order} ซ้ำกันระหว่างโฉนด ${other.record.parcelNo} และ ${record.parcelNo}`);
+      selected.push({ group, record, order, color: colorOf(config, group, record.parcelNo, order) });
     }
   }
-  return selected;
+  return selected.sort((a, b) => a.order - b.order);
 }
 
 /**
@@ -33,7 +49,7 @@ function buildBundle({ config, selected, fills, tiles, build }) {
   const units = [];
   const splitLines = [];
 
-  for (const { group, record, order } of selected) {
+  for (const { group, record, order, color } of selected) {
     const fill = fills.find((f) => f.order === order)?.fill;
     if (!fill) throw new Error(`ระบายสีโฉนด ${record.parcelNo} ไม่สำเร็จ`);
     const split = config.splits.find((s) => String(s.parcelNo) === record.parcelNo);
@@ -41,7 +57,7 @@ function buildBundle({ config, selected, fills, tiles, build }) {
     const offered = group.offered !== false;
     const base = {
       order, parcelNo: record.parcelNo, subdistrict: record.subdistrict, googleMapsUrl: record.googleMapsUrl,
-      group: group.id, offered, color: offered ? COLORS[(order - 1) % COLORS.length] : UNSOLD_COLOR,
+      group: group.id, offered, color,
       marker: fill.label, fill: { url: fill.url, bounds: fill.bounds }, tag: '',
     };
     if (!split) {
@@ -87,4 +103,4 @@ function checkTotals(config, bundle) {
     });
 }
 
-module.exports = { selectRecords, buildBundle, checkTotals, UNSOLD_COLOR };
+module.exports = { orderOf, colorOf, selectRecords, buildBundle, checkTotals, UNSOLD_COLOR };

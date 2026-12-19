@@ -30,6 +30,7 @@ test('ชุดข้อมูล public ไม่มีแปลงและข
       { id: 'C', name: 'ไม่ขาย', offered: false, parcels: ['2'], expectedArea: '2-0-0' },
     ],
     splits: [{ parcelNo: '1', offeredSquareMeters: 1600 }],
+    parcelOrder: { 1: 1, 2: 2 },
     publicGroups: ['A'],
   };
   const record = (parcelNo) => ({
@@ -59,4 +60,41 @@ test('จัดประเภทข้อผิดพลาด', () => {
   assert.equal(classify(503, 'error code: 1102'), 'cpu');
   assert.equal(classify(500, '<html>'), 'server');
   for (const kind of ['quota', 'cpu', 'nodata', 'offline', 'server', 'tiles']) assert.ok(NOTICES[kind].action);
+});
+
+test('หมายเลขแปลงคงที่ตาม parcelOrder ไม่ขึ้นกับลำดับกลุ่ม', () => {
+  // โครงสร้างเดียวกับของจริง: กลุ่มเล็กได้หมายเลขท้ายสุด แม้อยู่ก่อนกลุ่มไม่ขาย
+  const sale = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const unsold = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'];
+  const config = {
+    expect: { province: 'ก', district: 'ข' },
+    groups: [
+      { id: 'A', name: 'A', parcels: sale },
+      { id: 'B', name: 'B', parcels: ['s'] },
+      { id: 'C', name: 'C', offered: false, parcels: unsold },
+    ],
+    splits: [{ parcelNo: 'e', offeredSquareMeters: 1600 }],
+    publicGroups: ['A', 'B'],
+    parcelOrder: Object.fromEntries([...sale, ...unsold, 's'].map((n, i) => [n, i + 1])),
+    parcelColors: { s: '#123456' },
+  };
+  const records = [...sale, 's', ...unsold].map((parcelNo) => ({
+    parcelNo, status: 'ok', province: 'ก', district: 'ข', area: { squareMeters: 3200 },
+  }));
+  const selected = selectRecords(config, records);
+  assert.deepEqual(selected.map((s) => s.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  const fills = selected.map(({ order }) => ({
+    order, fill: { url: 'x', partUrls: ['sale', 'rest'], bounds: [[1, 1], [1.001, 1.001]], label: [order, order], restLabel: [0, 0], segments: [] },
+  }));
+  const bundle = buildBundle({ config, selected, fills, tiles: [], build: 'internal' });
+  const numbers = (groups) => bundle.units.filter((u) => groups.includes(u.group)).map((u) => u.order);
+  assert.deepEqual(numbers(['A', 'B']), [1, 2, 3, 4, 5, 6, 13]);
+  assert.deepEqual(numbers(['B']), [13]);
+  assert.deepEqual(numbers(['C']), [5, 7, 8, 9, 10, 11, 12]);
+  // ภาพและตำแหน่งตัวเลขต้องจับคู่กับแปลงเดิม
+  for (const u of bundle.units.filter((x) => x.offered)) assert.deepEqual(u.marker, [u.order, u.order]);
+  assert.equal(bundle.units.find((u) => u.parcelNo === 's').color, '#123456');
+
+  assert.throws(() => selectRecords({ ...config, parcelOrder: { ...config.parcelOrder, s: 1 } }, records), /ซ้ำ/);
+  assert.throws(() => selectRecords({ ...config, parcelOrder: {} }, records), /ยังไม่ได้กำหนดหมายเลข/);
 });
