@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7e3a3"/>
+      <stop offset=".55" stop-color="#dbb45c"/>
+      <stop offset="1" stop-color="#b98d35"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="#0c1a33"/>
+  <!-- แนวเขตแปลงที่ดิน -->
+  <path d="M24 41 L7 48 L39 59 L57 47 L40 41" fill="none" stroke="url(#gold)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- หมุดแผนที่ -->
+  <path fill="url(#gold)" fill-rule="evenodd" d="M32 4C22.6 4 15 11.4 15 20.6 15 32 32 50 32 50S49 32 49 20.6C49 11.4 41.4 4 32 4ZM32 14a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/>
+</svg>

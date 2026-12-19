@@ -156,3 +156,13 @@ test('บังคับ HTTPS', async () => {
   assert.equal(get.headers.get('Location'), 'https://map.example/login?next=/');
   assert.equal((await handle(new Request('http://map.example/login', { method: 'POST' }), env)).status, 403);
 });
+
+test('ไอคอนเปิดได้โดยไม่ Login และทุกหน้าอ้างถึงไอคอนที่มีอยู่จริง', async () => {
+  const fs = require('fs');
+  const { get } = await setup();
+  for (const name of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
+    assert.equal((await get('/' + name)).status, 200, name);
+    assert.ok(fs.statSync('web/' + name).size > 0);
+    for (const page of ['web/index.html', 'web/login.html']) assert.ok(fs.readFileSync(page, 'utf8').includes('href="/' + name + '"'), page);
+  }
+});

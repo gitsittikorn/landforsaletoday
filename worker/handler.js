@@ -2,7 +2,8 @@
 import { SESSION_SECONDS } from './store.js';
 
 const COOKIE = '__Host-lm_session';
-const PUBLIC_PATHS = new Set(['/login.css']);
+// ไอคอนไม่มีข้อมูล จึงเปิดได้เพื่อให้หน้า Login แสดงไอคอน
+const PUBLIC_PATHS = new Set(['/login.css', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
 
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
