@@ -96,7 +96,7 @@ async function main() {
       markers: (await page.locator('.num span').allInnerTexts()).map(Number).sort((a, b) => a - b),
       legend: (await page.locator('#legend b').allInnerTexts()).map((t) => Number(t.split('.')[0])),
     });
-    for (const groups of [['A'], ['B'], ['C'], ['A', 'B'], ['A', 'B', 'C']]) {
+    for (const groups of [['A'], ['B'], ['C'], ['A', 'B'], ['D'], ['A', 'B', 'D', 'C']]) {
       await page.goto(BASE + '/?groups=' + groups.join(','));
       await page.locator('body[data-ready]').waitFor();
       const want = bundle.units.filter((u) => groups.includes(u.group)).map((u) => u.order).sort((a, b) => a - b);
@@ -105,7 +105,7 @@ async function main() {
     await page.goto(BASE + '/?preset=sale');
     await page.locator('body[data-ready]').waitFor();
     assert.deepEqual((await numbersOn()).legend, [1, 2, 3, 4, 5, 13]);
-    for (const u of bundle.units.filter((x) => x.offered)) {
+    for (const u of bundle.units.filter((x) => x.offered && ['A', 'B'].includes(x.group))) {
       await page.locator(`.num[title="โฉนด ${u.parcelNo}"]`).first().click({ force: true });
       await page.locator('.leaflet-popup-content b', { hasText: `${u.order}. โฉนด ${u.parcelNo}` }).waitFor();
       await page.click('.leaflet-popup-close-button');
@@ -113,7 +113,7 @@ async function main() {
     console.log('ผ่าน: หมายเลขแปลงคงที่');
     await page.goto(BASE + '/');
     await page.locator('body[data-ready]').waitFor();
-    for (const [preset, groups] of [['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'C']], ['big', ['A']]]) {
+    for (const [preset, groups] of [['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'D', 'C']], ['big', ['A']]]) {
       await page.click(`[data-preset=${preset}]`);
       assert.deepEqual(await state(), expected(groups), preset);
       assert.equal(new URL(page.url()).searchParams.get('groups'), groups.join(','));
@@ -125,6 +125,13 @@ async function main() {
     assert.deepEqual(await state(), expected(['C']));
     await page.uncheck('#groups input[value=C]');
     assert.deepEqual(await state(), expected([]));
+    await page.check('#groups input[value=D]');
+    assert.deepEqual(await state(), expected(['D']));
+    await page.check('#groups input[value=A]');
+    assert.deepEqual(await state(), expected(['A', 'D']));
+    await shot('desktop-A-D');
+    await page.uncheck('#groups input[value=A]');
+    await page.uncheck('#groups input[value=D]');
     console.log('ผ่าน: preset, checkbox, legend, พื้นที่รวม, URL');
 
     // ทุกแปลงต้องอยู่ในจอหลัง fit และคลิกตัวเลขต้องได้ popup ของแปลงนั้น

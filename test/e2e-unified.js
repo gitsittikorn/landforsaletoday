@@ -58,7 +58,7 @@ async function testBuild(browser, build, port) {
     };
 
     const available = bundle.groups.map((g) => g.id);
-    for (const [preset, wanted] of [['big', ['A']], ['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'C']]]) {
+    for (const [preset, wanted] of [['big', ['A']], ['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'D', 'C']]]) {
       const groups = wanted.filter((g) => available.includes(g));
       await page.click(`[data-preset=${preset}]`);
       await ready();
@@ -82,6 +82,16 @@ async function testBuild(browser, build, port) {
       assert.ok(ratio > 0.95 && ratio < 1.2, `${preset}: พื้นที่บนภาพเทียบโฉนด ${ratio.toFixed(3)}`);
       console.log(`  ${build}/${preset}: ${check.pieces} ผืน พื้นที่บนภาพ ${Math.round(ratio * 100)}% ของโฉนด`);
       await shot('unified-' + preset);
+    }
+
+    // กลุ่มแปลงพิเศษด้านหน้า (เฉพาะชุด internal): แสดงเป็นผืนรวมได้เหมือนกลุ่มอื่น
+    assert.equal(available.includes('D'), build === 'internal');
+    if (build === 'internal') {
+      await page.goto(BASE + '/?groups=D&unified=1');
+      await ready();
+      const inside = await page.evaluate((list) => list.map((m) => window.landUnified.contains(m[0], m[1])), everything.map((u) => u.marker));
+      everything.forEach((u, i) => assert.equal(inside[i], u.group === 'D', `D: โฉนด ${u.parcelNo}`));
+      await shot('unified-special');
     }
 
     // ปิดแล้วต้องคืนแผนที่เดิมทุกพิกเซล
