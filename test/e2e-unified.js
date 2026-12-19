@@ -94,6 +94,16 @@ async function testBuild(browser, build, port) {
       await shot('unified-special');
     }
 
+    // แนวแบ่ง (เส้นประ) ซ่อนเฉพาะผืนรวมที่มีทั้งสองส่วนของแปลงที่แบ่งขาย
+    if (build === 'internal') {
+      for (const [query, dashed] of [['groups=A,C&unified=1', false], ['groups=A&unified=1', true], ['groups=C&unified=1', true], ['groups=A,C', true]]) {
+        await page.goto(BASE + '/?' + query);
+        await ready();
+        assert.equal((await page.locator('path.split').count()) > 0, dashed, 'เส้นประ ' + query);
+        if (!dashed) await shot('unified-A-C');
+      }
+    }
+
     // ปิดแล้วต้องคืนแผนที่เดิมทุกพิกเซล
     for (const preset of ['big', 'all']) {
       await page.goto(BASE + `/?preset=${preset}`);

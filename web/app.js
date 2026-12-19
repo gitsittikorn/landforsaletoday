@@ -315,11 +315,15 @@
 
   function render() {
     map.closePopup();
-    // ผืนรวม: ซ่อนสีและหมายเลขรายแปลง (แนวแบ่ง 13 ไร่ยังแสดงตามเดิม)
+    // ผืนรวม: ซ่อนสีและหมายเลขรายแปลง
     for (const u of units) u.group_[!unified && selected.has(u.group) ? 'addTo' : 'removeFrom'](map);
     $('parcels').hidden = unified;
     $('unified').checked = unified;
-    for (const s of splitLines) s.layer[s.groups.some((g) => selected.has(g)) ? 'addTo' : 'removeFrom'](map);
+    // แนวแบ่ง 13 ไร่: ซ่อนเมื่อผืนรวมมีทั้งส่วนเสนอขายและส่วนคงเหลือ เพราะรวมกลับเป็นแปลงเดียว
+    for (const s of splitLines) {
+      const visible = s.groups.some((g) => selected.has(g)) && !(unified && s.groups.every((g) => selected.has(g)));
+      s.layer[visible ? 'addTo' : 'removeFrom'](map);
+    }
 
     // เรียงตามหมายเลขแปลง (แปลงที่แบ่งขาย: ส่วนเสนอขายก่อนส่วนคงเหลือ) ไม่เรียงเลขใหม่ตามตัวกรอง
     const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order || b.offered - a.offered);
