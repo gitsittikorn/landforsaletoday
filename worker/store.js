@@ -1,7 +1,7 @@
 // session และการจำกัดการลองรหัสผ่าน เก็บฝั่ง server (storage ของ Durable Object)
 import { verifyPassword, sha256 } from './password.js';
 
-export const SESSION_SECONDS = 3600;
+export const SESSION_SECONDS = 14 * 24 * 60 * 60;
 export const WINDOW_SECONDS = 15 * 60;
 export const MAX_FAILURES_PER_IP = 5;
 export const MAX_FAILURES_TOTAL = 100;

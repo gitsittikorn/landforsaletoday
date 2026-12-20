@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
-const { formatArea } = require('../web/area');
+const { describeArea } = require('../web/area');
 
 const ROOT = path.resolve(__dirname, '..');
 const WRANGLER = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
@@ -23,7 +23,7 @@ async function testBuild(browser, build, port) {
   fs.rmSync(state, { recursive: true, force: true });
   const put = spawnSync(process.execPath, [WRANGLER, 'kv', 'key', 'put', 'data', '--path', data, '--binding', 'MAP_DATA', '--env', build, '--local', '--persist-to', state], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(put.status, 0, put.stderr);
-  const server = spawn(process.execPath, [WRANGLER, 'dev', '--env', build, '--port', String(port), '--persist-to', state,
+  const server = spawn(process.execPath, [WRANGLER, 'dev', '--local', '--env', build, '--port', String(port), '--persist-to', state,
     '--var', `ADMIN_PASSWORD_HASH:${await hashPassword(password)}`], { cwd: ROOT, stdio: 'ignore' });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -71,7 +71,7 @@ async function testBuild(browser, build, port) {
       assert.equal(await page.locator('img.fill').count(), 0, 'ต้องไม่มีสีรายแปลง');
       assert.equal(await page.locator('img.merged').count(), 1);
       assert.ok(await page.locator('#parcels').isHidden());
-      assert.equal(await page.locator('#total strong').innerText(), formatArea(units.reduce((s, u) => s + u.tenths, 0)));
+      assert.equal(await page.locator('#total strong').innerText(), describeArea(units.reduce((s, u) => s + u.tenths, 0)));
       assert.equal(new URL(page.url()).searchParams.get('unified'), '1');
 
       const check = await page.evaluate((list) => ({

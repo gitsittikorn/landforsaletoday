@@ -2,8 +2,7 @@
 // โครงการ default คือข้อมูลเดิมใน KV "data" ซึ่งไม่ถูกเขียนทับ เก็บเพิ่มเฉพาะชื่อ
 import project from '../web/project.js';
 
-const { DEFAULT_ID } = project;
-const DEFAULT_NAME = 'โครงการปัจจุบัน';
+const { DEFAULT_ID, DEFAULT_NAME } = project;
 const PREFIX = 'project:';
 const MAX_PROJECTS = 100;
 

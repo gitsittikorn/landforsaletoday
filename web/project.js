@@ -5,6 +5,7 @@
   const SCHEMA = 1;
   const DEFAULT_ID = 'default';
   const DEED_LABEL = 'พื้นที่ตามโฉนด';
+  const DEFAULT_NAME = 'โครงการปัจจุบัน';
 
   const empty = () => ({ project: { schema: SCHEMA, groups: [], parcels: [], splitLines: [] }, assets: { fills: {}, tiles: [] } });
 
@@ -109,7 +110,7 @@
     return data;
   }
 
-  const api = { SCHEMA, DEFAULT_ID, empty, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
+  const api = { SCHEMA, DEFAULT_ID, DEFAULT_NAME, empty, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandProject = api;
 })(this);

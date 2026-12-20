@@ -91,7 +91,7 @@ function buildBundle({ config, selected, fills, tiles, build, access }) {
       e >= west - margin && w <= east + margin && n >= south - margin && s <= north + margin);
   return {
     build,
-    groups: config.groups.filter((g) => include.includes(g.id)).map(({ id, name, offered }) => ({ id, name, offered: offered !== false })),
+    groups: config.groups.filter((g) => include.includes(g.id)).map(({ id, name, names, offered }) => ({ id, name, ...(names && { names }), offered: offered !== false })),
     units: shown,
     ...(access && { accessLink: access }),
     splitLines: splitLines.filter((s) => s.groups.some((g) => include.includes(g))),
