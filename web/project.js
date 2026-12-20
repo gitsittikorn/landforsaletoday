@@ -47,6 +47,8 @@
         const unit = { ...parcel, ...part, ...(fill && { fill: assets.fills[fill] }) };
         const group = groups.get(part.group);
         // กลุ่มที่ยังไม่เคยแก้ไข: ใช้ค่าเดิมของแปลงทุกค่า
+        const price = part.price ?? group?.price; // ราคาต่อไร่: รายแปลงมาก่อนราคากลุ่ม
+        if (price !== undefined) unit.price = price;
         if (!group?.color && !group?.status) return unit;
         const offered = group.status ? group.status !== 'notForSale' : group.offered !== false;
         const color = group.color ?? (!offered ? UNSOLD_COLOR
@@ -61,6 +63,60 @@
       tiles: assets.tiles,
       ...(project.accessLink && { accessLink: project.accessLink }),
       ...(project.presets && { presets: project.presets }),
+    };
+  }
+
+  // ----- ราคา -----
+  const RAI = 4000; // หน่วย 0.1 ตารางวา
+  /**
+   * พื้นที่และมูลค่าที่เสนอขาย แยกตามสถานะ นับแต่ละส่วนครั้งเดียว ไม่รวมส่วนที่ไม่เสนอขาย
+   * ขายบางส่วน: saleTenths คือเนื้อที่ที่เสนอขายของส่วนนั้น
+   */
+  function summarize(units, statusOf) {
+    const result = {};
+    for (const key of ['sale', 'reserved', 'sold']) result[key] = { count: 0, tenths: 0, value: 0, unpriced: 0 };
+    for (const u of units) {
+      if (!u.offered) continue;
+      const bucket = result[statusOf(u.group)] ?? result.sale;
+      const tenths = u.saleTenths ?? u.tenths;
+      bucket.count++;
+      bucket.tenths += tenths;
+      if (u.price === undefined) bucket.unpriced++;
+      else bucket.value += Math.round((u.price * tenths) / RAI);
+    }
+    return result;
+  }
+
+  // ----- เผยแพร่ไปเว็บ public -----
+  const MARGIN = 0.0015;
+  /** ชุดข้อมูล public จากข้อมูลที่แสดงอยู่: เฉพาะกลุ่มที่เลือก ไม่มีราคาเว้นแต่เปิดไว้ */
+  function toPublic(bundle, { groupIds, showPrice = false }) {
+    const include = new Set(groupIds);
+    const units = bundle.units.filter((u) => include.has(u.group)).map(({ recolor, extraGroups, price, saleTenths, ...u }) => ({
+      ...u,
+      details: u.offered ? u.details.filter(([label]) => label !== 'พื้นที่คงเหลือ') : u.details,
+      ...(showPrice && price !== undefined && { price }),
+      ...(showPrice && saleTenths !== undefined && { saleTenths }),
+    }));
+    // เก็บเฉพาะภาพเส้นแปลงรอบพื้นที่ที่แสดงจริง
+    const areas = units.filter((u) => u.fill).map((u) => u.fill.bounds);
+    const points = bundle.accessLink?.rings.flat() ?? [];
+    if (points.length) {
+      const lats = points.map((p) => p[0]), lons = points.map((p) => p[1]);
+      areas.push([[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]]);
+    }
+    const tiles = bundle.tiles.filter(({ bbox: [w, s, e, n] }) => areas.some(([[south, west], [north, east]]) =>
+      e >= west - MARGIN && w <= east + MARGIN && n >= south - MARGIN && s <= north + MARGIN));
+    const presets = bundle.presets?.filter((p) => p.groups.every((id) => include.has(id)));
+    return {
+      build: 'public',
+      groups: bundle.groups.filter((g) => include.has(g.id)).map(({ id, name, names, offered, status }) =>
+        ({ id, name, ...(names && { names }), offered: offered !== false, ...(status && { status }) })),
+      units,
+      ...(bundle.accessLink && { accessLink: bundle.accessLink }),
+      splitLines: bundle.splitLines.filter((s) => s.groups.some((g) => include.has(g))),
+      tiles,
+      ...(presets?.length && { presets }),
     };
   }
 
@@ -123,6 +179,7 @@
   const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
   const isColor = (c) => /^#[0-9a-f]{6}$/i.test(c);
   const isText = (v) => typeof v === 'string' && v.length <= 200;
+  const isPrice = (v) => Number.isFinite(v) && v >= 0 && v <= 1e12;
   const isTenths = (v) => Number.isInteger(v) && v >= 0;
 
   /** ตรวจข้อมูลที่มาจากไฟล์หรือคำขอ: ค่าบางตัวถูกนำไปใส่ใน HTML และลิงก์ จึงต้องตรงรูปแบบ */
@@ -135,9 +192,11 @@
       if (!/^[A-Z0-9_-]{1,20}$/.test(g?.id) || ids.has(g.id) || !isText(g.name)) fail('กลุ่ม');
       if (g.color !== undefined && !isColor(g.color)) fail('สีกลุ่ม');
       if (g.status !== undefined && !STATUSES.includes(g.status)) fail('สถานะกลุ่ม');
+      if (g.price !== undefined && !isPrice(g.price)) fail('ราคากลุ่ม');
       if (g.names !== undefined && !Object.values(g.names ?? { x: 0 }).every(isText)) fail('ชื่อกลุ่ม');
       ids.add(g.id);
     }
+    if (project.showPrice !== undefined && typeof project.showPrice !== 'boolean') fail('การแสดงราคา');
     const { presets } = project;
     if (presets !== undefined && !(Array.isArray(presets) && presets.every((p) => /^[A-Za-z0-9_-]{1,20}$/.test(p?.id) &&
       (p.name === undefined || isText(p.name)) && Array.isArray(p.groups) && p.groups.every((id) => ids.has(id))))) fail('มุมมองด่วน');
@@ -150,6 +209,8 @@
       if (p.googleMapsUrl !== undefined && !/^https:\/\//.test(p.googleMapsUrl)) fail(where + ' ลิงก์');
       for (const part of p.parts) {
         if (!ids.has(part.group) || !isColor(part.color) || !isPoint(part.marker) || !isTenths(part.tenths)) fail(where);
+        if (part.price !== undefined && !isPrice(part.price)) fail(where + ' ราคา');
+        if (part.saleTenths !== undefined && !(isTenths(part.saleTenths) && part.saleTenths <= part.tenths)) fail(where + ' เนื้อที่เสนอขาย');
         if (part.extraGroups !== undefined && !(Array.isArray(part.extraGroups) && part.extraGroups.every((id) => ids.has(id)))) fail(where + ' กลุ่มเพิ่ม');
         if (!Array.isArray(part.details) || !part.details.every(([label, tenths]) => isText(label) && isTenths(tenths))) fail(where + ' รายละเอียดเนื้อที่');
       }
@@ -186,7 +247,7 @@
     return data;
   }
 
-  const api = { SCHEMA, DEFAULT_ID, DEFAULT_NAME, STATUSES, empty, prepareEdit, finishEdit, nextId, ringTenths, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
+  const api = { SCHEMA, DEFAULT_ID, DEFAULT_NAME, STATUSES, empty, prepareEdit, finishEdit, nextId, ringTenths, summarize, toPublic, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandProject = api;
 })(this);

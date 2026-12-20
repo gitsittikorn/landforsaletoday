@@ -20,7 +20,8 @@ new_sqlite_classes = ["AuthStore"]
 name = "landmap-internal"
 workers_dev = true
 vars = { ADMIN_USERNAME = "admin", PROJECTS = "1" }   # PROJECTS เปิดการจัดการโครงการ (internal เท่านั้น)
-kv_namespaces = [{ binding = "MAP_DATA", id = "0c15f04f615e4ed98ac1bcbfcdb2820b" }]
+# PUBLIC_DATA = KV ของเว็บ public ใช้กับปุ่ม "เผยแพร่" เท่านั้น
+kv_namespaces = [{ binding = "MAP_DATA", id = "0c15f04f615e4ed98ac1bcbfcdb2820b" }, { binding = "PUBLIC_DATA", id = "8314ad97bff2458090c865fe116c9af6" }]
 durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }
 ai = { binding = "AI" }   # แปลข้อความบนแผนที่ (Workers AI)
 

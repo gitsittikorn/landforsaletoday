@@ -139,3 +139,41 @@ test('โครงการ: บันทึกการแก้ไขตาม
   assert.equal((await store.get(storage, 'default')).rev, 2);
   assert.equal(await store.save(storage, 'nope', 0, data), null);
 });
+
+test('ราคา: รายแปลงมาก่อนกลุ่ม ขายบางส่วน แยกตามสถานะ และไม่นับส่วนไม่ขาย', () => {
+  const { summarize, prepareEdit, finishEdit } = require('../web/project');
+  const { project, assets } = fromBundle(bundle);
+  const draft = prepareEdit(project);
+  draft.groups[0].price = 1000000;
+  draft.parcels[1].parts[0].price = 2000000;
+  draft.parcels[1].parts[0].saleTenths = 40;
+  const saved = finishEdit(project, draft);
+  validate(saved);
+  const { units } = toBundle(saved, assets);
+  assert.deepEqual(units.map((u) => u.price), [1000000, undefined, 2000000]);
+  const sum = summarize(units, () => 'sale');
+  // 300 หน่วย x 1,000,000/4000 + 40 หน่วย x 2,000,000/4000
+  assert.deepEqual(sum.sale, { count: 2, tenths: 340, value: 75000 + 20000, unpriced: 0 });
+  assert.equal(summarize(units, () => 'sold').sold.value, 95000);
+  for (const change of [(p) => (p.groups[0].price = -1), (p) => (p.parcels[1].parts[0].saleTenths = 101), (p) => (p.showPrice = 'yes')]) {
+    const copy = structuredClone(saved);
+    change(copy);
+    assert.throws(() => validate(copy), /ไม่ถูกต้อง/);
+  }
+});
+
+test('เผยแพร่: เฉพาะกลุ่มที่เลือก ไม่มีราคาหรือพื้นที่คงเหลือหลุดออกไป', () => {
+  const { toPublic } = require('../web/project');
+  const source = structuredClone(bundle);
+  source.units[0].price = 5;
+  source.units[0].extraGroups = ['C'];
+  source.units[0].details.push(['พื้นที่คงเหลือ', 200]);
+  source.presets = [{ id: 'v1', name: 'ลับ', groups: ['A', 'C'] }];
+  const out = toPublic(source, { groupIds: ['A'] });
+  assert.equal(out.build, 'public');
+  assert.deepEqual(out.groups.map((g) => g.id), ['A']);
+  assert.deepEqual(out.units.map((u) => u.parcelNo), ['1', '2']);
+  assert.doesNotMatch(JSON.stringify(out), /"price"|extraGroups|คงเหลือ",200|ลับ/);
+  assert.equal(toPublic(source, { groupIds: ['A'], showPrice: true }).units[0].price, 5);
+  validate(fromBundle(out).project);
+});

@@ -1,7 +1,7 @@
 // หน้าแก้ไขกลุ่ม แปลง มุมมองด่วน และทางเชื่อม ของโครงการ (เฉพาะเว็บที่เปิดการจัดการโครงการ)
 'use strict';
 window.LandEditor = {
-  init({ map, t, el, project, defaultPresets, selectedGroups, groupLabel, presetLabel, onDraw, save, reset }) {
+  init({ map, t, el, money, project, defaultPresets, selectedGroups, groupLabel, presetLabel, onDraw, save, reset }) {
     const $ = (id) => document.getElementById(id);
     const P = window.LandProject;
     const lang = () => document.documentElement.lang.slice(0, 2);
@@ -28,6 +28,14 @@ window.LandEditor = {
     const field = (key, control) => el('label', {}, el('span', { textContent: t(key) }), control);
     const partsInGroup = (id) => draft.parcels.reduce((n, p) => n + p.parts.filter((part) => part.group === id).length, 0);
 
+    /** ช่องตัวเลขที่เว้นว่างได้: ว่าง = ลบค่า */
+    const optional = (target, key, props, toValue = Number, toInput = (v) => v) => input(
+      { type: 'number', min: 0, value: target[key] === undefined ? '' : toInput(target[key]), ...props },
+      (n) => {
+        if (n.value === '') delete target[key];
+        else target[key] = Math.max(0, toValue(Number(n.value)) || 0);
+      });
+
     function groupRow(group) {
       const color = input({ type: 'color', value: group.color ?? '#43a047', disabled: !group.color }, (n) => (group.color = n.value));
       const own = el('input', { type: 'checkbox', checked: Boolean(group.color) });
@@ -51,6 +59,7 @@ window.LandEditor = {
         field('textZh', name('zh')),
         field('textEn', name('en')),
         field('statusLabel', select(P.STATUSES.map((s) => [s, t('status.' + s)]), group.status, (v) => (group.status = v))),
+        field('pricePerRai', optional(group, 'price', { step: 1, className: 'group-price' })),
         el('label', { className: 'editor-color' }, own, el('span', { textContent: t('oneColor') }), color),
         remove);
     }
@@ -70,7 +79,13 @@ window.LandEditor = {
         });
         return el('label', {}, box, el('span', { textContent: groupLabel(g) }));
       });
+      const groupPrice = draft.groups.find((g) => g.id === part.group)?.price;
+      const price = optional(part, 'price', { step: 1, className: 'part-price', placeholder: groupPrice === undefined ? '' : money(groupPrice) });
+      const sale = optional(part, 'saleTenths', { step: 0.1, max: part.tenths / 10, className: 'part-sale', placeholder: part.tenths / 10 },
+        (v) => Math.min(part.tenths, Math.round(v * 10)), (v) => v / 10);
       return el('li', {}, el('b', { textContent: title }), field('mainGroup', main),
+        field('partPrice', price), field('saleSqWa', sale),
+        el('small', { textContent: window.LandArea.describeArea(part.tenths, lang()) }),
         el('details', {}, el('summary', { textContent: t('extraGroups') }), ...extra));
     }
 
@@ -125,6 +140,7 @@ window.LandEditor = {
           draw();
         })))));
       $('editor-access').replaceChildren(...accessFields());
+      $('show-price').checked = Boolean(draft.showPrice);
     }
 
     // ----- วาดทางเชื่อมบนแผนที่ -----
@@ -171,6 +187,10 @@ window.LandEditor = {
     });
 
     // ----- ปุ่มของหน้าแก้ไข -----
+    $('show-price').addEventListener('change', (e) => {
+      if (e.target.checked) draft.showPrice = true;
+      else delete draft.showPrice;
+    });
     $('group-add').addEventListener('click', () => {
       draft.groups.push({ id: P.nextId(draft.groups, 'G'), name: t('newGroup'), offered: true, status: 'sale' });
       draw();

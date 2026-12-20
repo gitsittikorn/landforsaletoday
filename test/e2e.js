@@ -41,7 +41,7 @@ async function main() {
     }
 
     // เปิดตรง ๆ โดยไม่ Login
-    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/draw.js', '/tools.js', '/move.js', '/app.css', '/area.js', '/view.js', '/project.js', '/editor.js', '/api/projects', '/api/assets/x', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/draw.js', '/tools.js', '/move.js', '/app.css', '/area.js', '/view.js', '/project.js', '/editor.js', '/publish.js', '/api/publish', '/api/projects', '/api/assets/x', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
     for (const p of paths) {
       const r = await fetch(BASE + p, { redirect: 'manual' });
       const body = await r.text();

@@ -193,3 +193,13 @@ footer > * { flex: 1; margin: 0; }
 #ring-bar { position: fixed; z-index: 1003; top: 12px; left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); background: var(--paper); border-radius: 10px; padding: 10px; font-size: 13px; box-shadow: 0 4px 14px #0006; }
 #ring-bar[hidden] { display: none; }
 #ring-bar p { margin: 0 0 8px; }
+
+#total .sum-sale { color: var(--accent); font-weight: 600; }
+#editor .check, #publish-groups label { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; }
+#publish { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 18px 20px; width: min(420px, calc(100vw - 24px)); max-height: 90vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
+#publish::backdrop { background: #0a1a12aa; }
+#publish h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
+#publish .actions { flex-wrap: wrap; }
+#publish button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+#publish-run { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff; }
+#publish-status:empty { display: none; }

@@ -36,7 +36,9 @@ module.exports = async function testEditor({ page, ready, shot }) {
   await added.locator('select').selectOption('reserved');
   await added.locator('.editor-color input[type=checkbox]').check();
   await added.locator('input[type=color]').fill('#ff0000');
+  await added.locator('input.group-price').fill('1000000');
   await page.locator('#editor-parcels select').first().selectOption('G1');
+  await page.locator('#editor-parcels input.part-sale').first().fill('400');
   await page.fill('#preset-name', 'มุมมองของฉัน');
   await page.click('#preset-add');
   await shot('editor');
@@ -70,6 +72,10 @@ module.exports = async function testEditor({ page, ready, shot }) {
     return false;
   }).length);
   assert.ok(reds >= 1, 'ไม่พบแปลงสีแดง');
+  // โฉนดแรกขายบางส่วน 400 วา² = 1 ไร่ ราคาไร่ละหนึ่งล้าน สถานะจอง
+  assert.match(await page.locator('#total .sum-reserved').innerText(), /1 ไร่ 0 งาน 0 ตารางวา[\s\S]*1,000,000 บาท/);
+  assert.ok(await page.locator('#total .sum-sale').isVisible());
+  assert.ok(edited.legend.some((text) => text.includes('ไร่ละ 1,000,000 บาท')));
   await page.click('#presets button:has-text("มุมมองของฉัน")');
   await page.check('#access');
   assert.match(await page.locator('#access-note').innerText(), /1 งาน 23 ตารางวา/);
@@ -78,11 +84,36 @@ module.exports = async function testEditor({ page, ready, shot }) {
   await page.selectOption('#lang', 'th');
   await shot('edited');
 
+  // เผยแพร่: เลือกกลุ่ม ราคาไม่ถูกส่ง และย้อนได้
+  await page.goto(BASE + '/?preset=all');
+  await ready();
+  const openPublish = async () => {
+    await page.click('#project-manage');
+    await page.click('#project-publish');
+    await page.locator('#publish[open]').waitFor();
+  };
+  const publicData = () => page.evaluate(async () => (await fetch('/api/publish')).json());
+  const publishOnly = async (ids) => {
+    for (const box of await page.locator('#publish-groups input').all()) await box.setChecked(ids.includes(await box.inputValue()));
+    await page.click('#publish-run');
+    await page.locator('#publish-status', { hasText: 'เผยแพร่แล้ว' }).waitFor();
+  };
+  await openPublish();
+  await publishOnly(['A']);
+  await page.click('#publish-close');
+  await openPublish();
+  await publishOnly(['A', 'B']);
+  assert.deepEqual((await publicData()).groups, ['A', 'B']);
+  await page.click('#publish-undo');
+  await page.locator('#publish-status', { hasText: 'ย้อนแล้ว' }).waitFor();
+  assert.deepEqual((await publicData()).groups, ['A']);
+  await page.click('#publish-close');
+
   // คืนค่าข้อมูลเดิม
   await openEditor();
   await reloaded(() => page.click('#editor-reset'));
   await page.goto(BASE + '/?preset=all');
   await ready();
   assert.deepEqual(await snapshot(), original, 'คืนค่าแล้วต้องเหมือนเดิม');
-  console.log('ผ่าน: แก้ไขกลุ่ม มุมมองด่วน และทางเชื่อม');
+  console.log('ผ่าน: แก้ไขกลุ่ม ราคา มุมมองด่วน ทางเชื่อม และการเผยแพร่');
 };

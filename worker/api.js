@@ -6,7 +6,7 @@ const MAX_ASSETS = 20 * 1024 * 1024;
 const MAX_JSON = 1024 * 1024; // ค่าใน Durable Object รับได้ไม่เกิน 2 MB
 const ID = /^[a-z0-9-]{1,40}$/;
 
-export const isProjectPath = (path) => /^\/api\/(projects|assets)(\/|$)/.test(path);
+export const isProjectPath = (path) => /^\/api\/(projects|assets|publish)(\/|$)/.test(path);
 
 export async function projectApi(request, env, path, reply) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8' };
@@ -28,6 +28,8 @@ export async function projectApi(request, env, path, reply) {
     const data = !post && id && (await env.MAP_DATA.get('assets:' + id, 'stream'));
     return data ? reply(data, { headers }) : missing();
   }
+
+  if (kind === 'publish') return id ? missing() : publish(request, env, json);
 
   const store = env.AUTH.get(env.AUTH.idFromName('projects'));
   if (!post) {
@@ -60,4 +62,37 @@ export async function projectApi(request, env, path, reply) {
   const data = body.project ? { project: body.project, assetsKey: body.assetsKey } : {};
   const saved = await store.createProject(name, data);
   return saved ? json(saved) : json({ error: 'too-many' }, 409);
+}
+
+/**
+ * เขียนข้อมูลของเว็บ public (มีเฉพาะ environment ที่ผูก PUBLIC_DATA) เก็บชุดก่อนหน้าไว้ให้ย้อนได้
+ * GET -> {groups, hasPrevious}  POST {bundle} หรือ {undo: true}
+ */
+async function publish(request, env, json) {
+  const kv = env.PUBLIC_DATA;
+  if (!kv) return json({ error: 'not-found' }, 404);
+  if (request.method !== 'POST') {
+    const current = await kv.get('data', 'json');
+    return json({ groups: current?.groups?.map((g) => g.id) ?? [], hasPrevious: (await kv.get('data-previous')) !== null });
+  }
+  const text = await request.text();
+  if (text.length > MAX_ASSETS) return json({ error: 'too-large' }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+    // เว็บ public ต้องมีแปลงอย่างน้อยหนึ่งรายการ
+    if (!body.undo && (!project.readBackup(body.bundle).project.parcels.length || body.bundle.build !== 'public')) throw new Error('empty');
+  } catch {
+    return json({ error: 'invalid' }, 400);
+  }
+  const current = await kv.get('data');
+  if (body.undo) {
+    const previous = await kv.get('data-previous');
+    if (previous === null) return json({ error: 'not-found' }, 404);
+    await kv.put('data', previous);
+  } else {
+    await kv.put('data', JSON.stringify(body.bundle));
+  }
+  if (current !== null) await kv.put('data-previous', current);
+  return json({ ok: true });
 }

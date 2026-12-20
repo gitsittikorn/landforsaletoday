@@ -161,6 +161,7 @@
   </form>
   <div class="actions">
     <button type="button" id="project-edit" data-i18n="editData">แก้ไขกลุ่ม แปลง และมุมมองด่วน</button>
+    <button type="button" id="project-publish" data-i18n="publish" hidden>เผยแพร่ไปเว็บสาธารณะ</button>
   </div>
   <div class="actions">
     <button type="button" id="project-export" data-i18n="backup">ดาวน์โหลดไฟล์สำรอง</button>
@@ -188,11 +189,26 @@
   </div>
   <h3 data-i18n="access">ทางเชื่อมแปลงเล็ก</h3>
   <div id="editor-access"></div>
+  <h3 data-i18n="priceTitle">ราคา</h3>
+  <label class="check"><input type="checkbox" id="show-price"> <span data-i18n="showPrice">แสดงราคาบนเว็บสาธารณะเมื่อเผยแพร่</span></label>
   <p id="editor-status" role="status"></p>
   <div class="actions editor-footer">
     <button type="button" id="editor-save" data-i18n="save">บันทึก</button>
     <button type="button" id="editor-cancel" data-i18n="cancel">ยกเลิก</button>
     <button type="button" id="editor-reset" data-i18n="resetData" hidden>คืนค่าข้อมูลเดิม</button>
+  </div>
+</dialog>
+
+<dialog id="publish" aria-labelledby="publish-title">
+  <h2 id="publish-title" data-i18n="publish">เผยแพร่ไปเว็บสาธารณะ</h2>
+  <p><small data-i18n="publishHint">เลือกกลุ่มที่คนภายนอกจะเห็น ข้อมูลบนเว็บสาธารณะจะถูกแทนที่ด้วยโครงการที่เปิดอยู่</small></p>
+  <div id="publish-groups"></div>
+  <p><small id="publish-price"></small></p>
+  <p id="publish-status" role="status"></p>
+  <div class="actions">
+    <button type="button" id="publish-run" data-i18n="publishRun">เผยแพร่</button>
+    <button type="button" id="publish-undo" data-i18n="publishUndo" hidden>ย้อนการเผยแพร่ล่าสุด</button>
+    <button type="button" id="publish-close" data-i18n="close">ปิด</button>
   </div>
 </dialog>
 
@@ -218,6 +234,7 @@
 <script src="/project.js"></script>
 <script src="/sheet.js"></script>
 <script src="/editor.js"></script>
+<script src="/publish.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject, LandEditor */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject, LandEditor, LandPublish */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -138,6 +138,30 @@
   const statusText = (id) => (['reserved', 'sold'].includes(statusOf(id)) ? t('status.' + statusOf(id)) : '');
   const presets = data.presets ?? LandView.PRESETS;
   const presetLabel = (p) => (data.presets && p.name ? p.name : t('preset.' + p.id));
+  const money = (value) => number(Math.round(value));
+  const baht = (value) => t('baht', money(value));
+  /** บรรทัดราคาของแปลง: ว่างเมื่อไม่ได้ตั้งราคาหรือขายบางส่วน */
+  function priceLines(u) {
+    if (!u.offered) return [];
+    const lines = [];
+    if (u.saleTenths !== undefined) lines.push(t('salePart', areaText(u.saleTenths)));
+    if (u.price !== undefined) lines.push(t('priceLine', baht(u.price), baht((u.price * (u.saleTenths ?? u.tenths)) / 4000)));
+    return lines;
+  }
+  /** สรุปพื้นที่และมูลค่าขาย แสดงเมื่อมีราคา ขายบางส่วน จอง หรือขายแล้ว */
+  function saleSummary(shown) {
+    const summary = LandProject.summarize(shown, statusOf);
+    const relevant = shown.some((u) => u.price !== undefined || u.saleTenths !== undefined) || summary.reserved.count || summary.sold.count;
+    if (!relevant) return [];
+    const lines = ['sale', 'reserved', 'sold'].filter((key) => summary[key].count).map((key) => {
+      const { tenths, value } = summary[key];
+      return el('small', { className: 'sum-' + key, textContent: t('sum.' + key, areaText(tenths)) + (value ? ' · ' + baht(value) : '') });
+    });
+    const unpriced = summary.sale.unpriced + summary.reserved.unpriced + summary.sold.unpriced;
+    const priced = shown.some((u) => u.offered && u.price !== undefined);
+    if (priced && unpriced) lines.push(el('small', { className: 'unpriced', textContent: t('unpriced', unpriced) }));
+    return lines;
+  }
 
   const link = data.accessLink; // ข้อมูลชุดเก่าไม่มีทางเชื่อม: ซ่อนตัวเลือก
   let access = Boolean(link) && view.access;
@@ -163,6 +187,7 @@
       box.append(el('div', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }));
     }
     if (statusText(u.group)) box.append(el('div', { className: 'status', textContent: statusText(u.group) }));
+    for (const line of priceLines(u)) box.append(el('div', { textContent: line }));
     box.append(el('a', { href: u.googleMapsUrl, target: '_blank', rel: 'noopener noreferrer', textContent: 'Google Maps' }));
     return box;
   };
@@ -513,6 +538,7 @@
       el('small', { textContent: t(!units.length ? 'noParcels' : shown.length ? 'totalSelected' : 'noneSelected') }),
       el('strong', {}, LandArea.formatArea(sum(shown), lang), el('span', { textContent: LandArea.squareSuffix(sum(shown), lang) })),
       el('small', { textContent: t('totalDetail', shown.length) }),
+      ...saleSummary(shown),
       ...(unified ? [el('small', { id: 'pieces' })] : []),
       ...(access ? [el('small', { id: 'access-note', textContent: t('accessNote', areaText(link.tenths)) })] : [])
     );
@@ -531,7 +557,8 @@
         const button = el('button', { type: 'button' },
           el('span', { className: 'swatch' }),
           el('span', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}${u.tag ? ' · ' + LandI18n.dataText(lang, u.tag) : ''}${statusText(u.group) ? ' · ' + statusText(u.group) : ''}` }),
-            ...u.details.map(([label, tenths]) => el('small', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }))));
+            ...u.details.map(([label, tenths]) => el('small', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` })),
+            ...priceLines(u).map((line) => el('small', { textContent: line }))));
         button.querySelector('.swatch').style.background = u.color;
         button.addEventListener('click', () => {
           if (sheet.level() === 'full' && sheet.active()) sheet.set('expanded'); // ให้เห็นแปลงที่เลือก
@@ -773,7 +800,7 @@
     // ----- แก้ไขกลุ่ม แปลง มุมมองด่วน และทางเชื่อม -----
     const store = (body) => send('/api/projects/' + current.id, { rev: loaded.rev, ...body }).then(() => location.reload());
     editor = LandEditor.init({
-      map, t, el, project: loaded.project, defaultPresets: LandView.PRESETS,
+      map, t, el, money, project: loaded.project, defaultPresets: LandView.PRESETS,
       selectedGroups: () => available.filter((g) => selected.has(g)),
       groupLabel: groupName,
       presetLabel: (p) => p.name ?? t('preset.' + p.id),
@@ -790,6 +817,15 @@
     $('project-edit').addEventListener('click', () => {
       $('projects').close();
       editor.open();
+    });
+    // ----- เผยแพร่ไปเว็บ public (เฉพาะชุดที่ผูกข้อมูลเว็บ public ไว้) -----
+    const publisher = LandPublish.init({
+      t, el, data, showPrice: Boolean(loaded.project.showPrice), groupLabel: groupName, send, getJson,
+    });
+    $('project-publish').hidden = false;
+    $('project-publish').addEventListener('click', () => {
+      $('projects').close();
+      publisher.open();
     });
     $('project-export').addEventListener('click', () => {
       const backup = LandProject.toBackup(current.name, loaded.project, loaded.assets);
