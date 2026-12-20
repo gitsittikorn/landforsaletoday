@@ -1,5 +1,6 @@
 // ทุกคำขอผ่านที่นี่ก่อน (run_worker_first) ไฟล์และข้อมูลจะออกไปเมื่อมี session เท่านั้น
 import { SESSION_SECONDS } from './store.js';
+import { isProjectPath, projectApi } from './api.js';
 
 const COOKIE = '__Host-lm_session';
 // ไอคอนไม่มีข้อมูล จึงเปิดได้เพื่อให้หน้า Login แสดงไอคอน
@@ -97,6 +98,10 @@ async function route(request, env) {
       if (result.status === 'unconfigured') return loginPage(env, url, { status: 503, next, message: 'ระบบยังไม่ได้ตั้งรหัสผ่าน' });
       return loginPage(env, url, { status: 401, next, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' });
     }
+    if (isProjectPath(path)) {
+      if (!(await store.session(token))) return reply('{"error":"unauthorized"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
+      return projectApi(request, env, path, reply);
+    }
     return reply('Method Not Allowed', { status: 405 });
   }
 
@@ -122,6 +127,7 @@ async function route(request, env) {
     const data = await env.MAP_DATA.get('data', 'stream');
     return data ? reply(data, { headers: json }) : reply('{"error":"no-data"}', { status: 503, headers: json });
   }
+  if (isProjectPath(path)) return projectApi(request, env, path, reply);
   const assetPath = path === '/' ? '/index.html' : path;
   return withHeaders(await env.ASSETS.fetch(new Request(new URL(assetPath, url), request)));
 }

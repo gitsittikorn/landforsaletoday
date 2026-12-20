@@ -19,7 +19,7 @@ new_sqlite_classes = ["AuthStore"]
 [env.internal]
 name = "landmap-internal"
 workers_dev = true
-vars = { ADMIN_USERNAME = "admin" }
+vars = { ADMIN_USERNAME = "admin", PROJECTS = "1" }   # PROJECTS เปิดการจัดการโครงการ (internal เท่านั้น)
 kv_namespaces = [{ binding = "MAP_DATA", id = "0c15f04f615e4ed98ac1bcbfcdb2820b" }]
 durable_objects = { bindings = [{ name = "AUTH", class_name = "AuthStore" }] }
 

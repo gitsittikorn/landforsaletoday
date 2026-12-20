@@ -33,6 +33,7 @@ async function testBuild(browser, build, port) {
       await new Promise((r) => setTimeout(r, 500));
     }
     assert.equal((await fetch(BASE + '/unify.js')).status, 401);
+    assert.equal((await fetch(BASE + '/api/projects')).status, 401);
 
     const page = await context.newPage();
     const errors = [];
@@ -48,6 +49,9 @@ async function testBuild(browser, build, port) {
     };
     await ready();
     assert.ok(await page.locator('#unified').isChecked(), 'unified=1 หลัง Login');
+    // การจัดการโครงการเปิดเฉพาะ internal
+    assert.equal(await page.locator('#project-bar').isVisible(), build === 'internal');
+    assert.equal((await context.request.get(BASE + '/api/projects')).status(), build === 'internal' ? 200 : 404);
     const settle = async () => {
       await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
       await page.waitForTimeout(700);

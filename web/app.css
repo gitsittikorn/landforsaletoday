@@ -45,9 +45,9 @@ footer > * { flex: 1; margin: 0; }
 }
 
 .link { border: 0; background: none; padding: 0 16px 10px; font-size: 12px; text-decoration: underline; color: var(--muted); }
-#notice, #settings { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 20px 22px; width: min(420px, calc(100vw - 32px)); max-height: 85vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
-#notice::backdrop, #settings::backdrop { background: #0a1a12aa; }
-#notice h2, #settings h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
+#notice, #settings, #projects { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 20px 22px; width: min(420px, calc(100vw - 32px)); max-height: 85vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
+#notice::backdrop, #settings::backdrop, #projects::backdrop { background: #0a1a12aa; }
+#notice h2, #settings h2, #projects h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
 #notice p { margin: 6px 0; font-size: 14px; }
 #notice p:empty, #notice ul:empty { display: none; }
 #notice ul { padding: 0; margin: 8px 0; list-style: none; }
@@ -74,3 +74,12 @@ footer > * { flex: 1; margin: 0; }
 #settings-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
 #settings-list label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .user-hidden { display: none !important; }
+#project-bar { display: flex; gap: 6px; padding: 4px 16px 2px; }
+#project-bar[hidden] { display: none; }
+#project-bar select { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+#project-bar button, #projects form button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+#projects form { display: flex; gap: 8px; align-items: flex-end; margin: 10px 0; }
+#projects label { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+#projects input[name=name] { display: block; width: 100%; margin-top: 2px; font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+#projects .actions button { font-size: 13px; }
+#project-status:empty { display: none; }

@@ -36,7 +36,7 @@ async function main() {
     }
 
     // เปิดตรง ๆ โดยไม่ Login
-    const paths = ['/', '/index.html', '/app.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    const paths = ['/', '/index.html', '/app.js', '/app.css', '/area.js', '/view.js', '/project.js', '/api/projects', '/api/assets/x', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
     for (const p of paths) {
       const r = await fetch(BASE + p, { redirect: 'manual' });
       const body = await r.text();
@@ -229,6 +229,40 @@ async function main() {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     console.log('ผ่าน: ตั้งค่าการแสดงผล');
+
+    // โครงการ: ข้อมูลเดิมเป็นโครงการหลัก สำรอง กู้คืนเป็นโครงการใหม่ สร้าง เปลี่ยนชื่อ และสลับ
+    await page.goto(BASE + '/?preset=all&access=1');
+    await ready();
+    const original = await state();
+    await page.click('#project-manage');
+    await shot('projects');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#project-export')]);
+    const backupFile = path.join(STATE, 'backup.json');
+    await download.saveAs(backupFile);
+    await page.setInputFiles('#project-file', backupFile);
+    await page.waitForURL(/project=/);
+    await ready();
+    const restored = new URL(page.url()).searchParams.get('project');
+    await page.click('[data-preset=all]');
+    await page.check('#access');
+    assert.deepEqual(await state(), original, 'โครงการที่กู้คืนต้องเหมือนต้นฉบับ');
+    assert.equal(new URL(page.url()).searchParams.get('project'), restored, 'ลิงก์ต้องคงโครงการ');
+    await page.click('#project-manage');
+    await page.fill('#project-rename input[name=name]', 'ทดสอบ <b>ชื่อ</b>');
+    await page.click('#project-rename button');
+    await page.locator('#project-status', { hasText: 'บันทึกชื่อแล้ว' }).waitFor();
+    await page.fill('#project-create input[name=name]', 'โครงการเปล่า');
+    await page.click('#project-create button');
+    await page.waitForURL((u) => u.searchParams.get('project') !== restored);
+    await ready();
+    assert.equal(await page.locator('.num').count(), 0);
+    assert.match(await page.locator('#total').innerText(), /ยังไม่มีข้อมูลแปลง/);
+    assert.deepEqual(await page.locator('#project-select option').allInnerTexts(), ['โครงการปัจจุบัน', 'ทดสอบ <b>ชื่อ</b>', 'โครงการเปล่า']);
+    await page.selectOption('#project-select', 'default');
+    await page.waitForURL(BASE + '/');
+    await ready();
+    assert.deepEqual(await state(), expected(['A']));
+    console.log('ผ่าน: โครงการ สำรอง และกู้คืน');
 
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {

@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandProject */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -55,7 +55,24 @@
   // กลับมาจากปุ่ม Back ต้องตรวจ session ใหม่
   window.addEventListener('pageshow', (e) => e.persisted && location.reload());
 
-  let data;
+  const { DEFAULT_ID } = LandProject;
+  const wantedId = new URLSearchParams(location.search).get('project');
+  let projects = null; // null = เว็บชุดนี้ไม่เปิดการจัดการโครงการ (public)
+  let current = { id: DEFAULT_ID, name: '' };
+
+  /** โหลดข้อมูลของโครงการที่เลือก ทุกโครงการผ่านโครงสร้างเดียวกัน */
+  async function loadProject() {
+    const response = await fetch('/api/projects', { credentials: 'same-origin' }).catch(() => null);
+    if (response?.ok) projects = await response.json();
+    else if (response && response.status !== 404) await getJson('/api/projects'); // ให้ getJson แจ้งสาเหตุ
+    current = projects?.find((p) => p.id === wantedId) ?? projects?.[0] ?? current;
+    if (current.id === DEFAULT_ID) return LandProject.fromBundle(await getJson('/api/data'));
+    const record = await getJson('/api/projects/' + current.id);
+    if (!record.project) return LandProject.empty();
+    return { project: record.project, assets: await getJson('/api/assets/' + record.assetsKey) };
+  }
+
+  let loaded, data;
   try {
     const session = await getJson('/api/session');
     // session หมดอายุ: กลับหน้า Login (ตรวจซ้ำเมื่อกลับมาที่แท็บ เพราะตัวจับเวลาอาจหยุดตอนพักเครื่อง)
@@ -63,7 +80,8 @@
     const checkExpiry = () => Date.now() >= expiresAt && toLogin('expired');
     setTimeout(() => toLogin('expired'), session.expiresIn * 1000);
     document.addEventListener('visibilitychange', checkExpiry);
-    data = await getJson('/api/data');
+    loaded = await loadProject();
+    data = LandProject.toBundle(loaded.project, loaded.assets);
   } catch (error) {
     $('total').textContent = 'โหลดข้อมูลไม่สำเร็จ (' + error.message + ')';
     notify(error.kind || 'server', error.message);
@@ -380,17 +398,19 @@
     );
   }
 
-  const currentQuery = (withView) =>
-    LandView.buildQuery(
+  const currentQuery = (withView) => {
+    const query = LandView.buildQuery(
       available.filter((g) => selected.has(g)),
       withView ? [map.getCenter().lat, map.getCenter().lng] : null,
       map.getZoom(),
       unified,
       access
     );
+    return current.id === DEFAULT_ID ? query : `?project=${current.id}&${query.slice(1)}`;
+  };
 
   // ----- ตั้งค่าการแสดงผล: จำเฉพาะตัวเลือกที่ซ่อน ตัวเลือกที่เพิ่มในอนาคตจึงแสดงเองโดยอัตโนมัติ -----
-  const STORAGE_KEY = 'landmap.hidden';
+  const STORAGE_KEY = current.id === DEFAULT_ID ? 'landmap.hidden' : 'landmap.hidden.' + current.id; // แยกตามโครงการ
   const hidden = new Set();
   try {
     JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').forEach((key) => hidden.add(key));
@@ -473,7 +493,7 @@
 
   for (const preset of LandView.PRESETS) {
     const groups = preset.groups.filter((g) => available.includes(g));
-    if (groups.length !== preset.groups.length && preset.id !== 'all') continue;
+    if (!groups.length || (groups.length !== preset.groups.length && preset.id !== 'all')) continue;
     const button = el('button', { type: 'button', textContent: preset.name });
     button.dataset.groups = groups.join(',');
     button.dataset.preset = preset.id;
@@ -524,8 +544,80 @@
     setTimeout(() => ($('share').textContent = 'คัดลอกลิงก์มุมมองนี้'), 2500);
   });
 
-  map.setView(data.units[0].marker, 17);
+  // ----- จัดการโครงการ: สลับ เปลี่ยนชื่อ สร้าง สำรอง และกู้คืน -----
+  function setupProjects() {
+    const open = (id) => location.assign(id === DEFAULT_ID ? '/' : '/?project=' + id);
+    const status = (text) => ($('project-status').textContent = text);
+    const send = async (url, body) => {
+      const response = await fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body) });
+      if (response.status === 401) toLogin('expired');
+      if (!response.ok) throw new Error(response.status === 413 ? 'ไฟล์ใหญ่เกินไป' : `บันทึกไม่สำเร็จ (HTTP ${response.status})`);
+      return response.json();
+    };
+    const attempt = async (work) => {
+      status('กำลังทำงาน…');
+      try {
+        await work();
+      } catch (error) {
+        status(error.message);
+      }
+    };
+    $('project-bar').hidden = false;
+    $('project-select').append(...projects.map((p) => new Option(p.name, p.id, false, p.id === current.id)));
+    $('project-select').addEventListener('change', (e) => open(e.target.value));
+    $('project-manage').addEventListener('click', () => {
+      $('project-rename').elements.name.value = current.name;
+      status('');
+      $('projects').showModal();
+    });
+    $('projects-close').addEventListener('click', () => $('projects').close());
+    $('project-rename').addEventListener('submit', (e) => {
+      e.preventDefault();
+      attempt(async () => {
+        const saved = await send('/api/projects/' + current.id, { name: e.target.elements.name.value });
+        current = { ...current, name: saved.name };
+        $('project-select').selectedOptions[0].textContent = saved.name;
+        status('บันทึกชื่อแล้ว');
+      });
+    });
+    $('project-create').addEventListener('submit', (e) => {
+      e.preventDefault();
+      attempt(async () => open((await send('/api/projects', { name: e.target.elements.name.value })).id));
+    });
+    $('project-export').addEventListener('click', () => {
+      const backup = LandProject.toBackup(current.name, loaded.project, loaded.assets);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+      el('a', { href: url, download: `landmap-${current.id}-${new Date().toISOString().slice(0, 10)}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status('ดาวน์โหลดแล้ว ไฟล์มีข้อมูลแปลงที่ดิน ควรเก็บไว้ในที่ปลอดภัย');
+    });
+    $('project-import').addEventListener('click', () => $('project-file').click());
+    $('project-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      attempt(async () => {
+        let json;
+        try {
+          json = JSON.parse(await file.text());
+        } catch {
+          throw new Error('อ่านไฟล์ JSON ไม่ได้');
+        }
+        const backup = LandProject.readBackup(json);
+        const name = (backup.name || file.name.replace(/\.json$/i, '')).slice(0, 70) + ' (กู้คืน)';
+        // โครงการที่ยังไม่มีแปลง: สร้างเป็นโครงการเปล่า ไม่ต้องอัปโหลดภาพ
+        if (!backup.project.parcels.length) return open((await send('/api/projects', { name })).id);
+        const { key } = await send('/api/assets', backup.assets);
+        open((await send('/api/projects', { name, project: backup.project, assetsKey: key })).id);
+      });
+    });
+  }
+
+  if (projects) setupProjects();
+  if (data.units.length) map.setView(data.units[0].marker, 17);
+  else map.setView([13.5, 101], 6);
   render();
+  if (!data.units.length) $('total').replaceChildren(el('small', { textContent: 'โครงการนี้ยังไม่มีข้อมูลแปลง' }));
   applySettings();
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();

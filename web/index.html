@@ -20,6 +20,10 @@
     <h1>แปลงที่ดิน</h1>
     <button id="toggle" type="button" aria-controls="content" aria-expanded="true">ซ่อน</button>
   </header>
+  <div id="project-bar" hidden>
+    <select id="project-select" aria-label="โครงการ"></select>
+    <button id="project-manage" type="button" aria-haspopup="dialog">จัดการ</button>
+  </div>
   <div id="total" aria-live="polite">กำลังโหลด…</div>
   <label class="unified-switch"><input type="checkbox" id="unified" role="switch"> <span><b>มุมมองผืนรวม</b><small>Unified View · แสดงพื้นที่ที่เลือกเป็นสีเดียว</small></span></label>
   <div id="content">
@@ -72,11 +76,32 @@
   <div class="actions"><button type="button" id="settings-close">ปิด</button></div>
 </dialog>
 
+<dialog id="projects" aria-labelledby="projects-title">
+  <h2 id="projects-title">จัดการโครงการ</h2>
+  <form id="project-rename">
+    <label>ชื่อโครงการนี้<input name="name" maxlength="80" required></label>
+    <button type="submit">บันทึกชื่อ</button>
+  </form>
+  <form id="project-create">
+    <label>สร้างโครงการใหม่<input name="name" maxlength="80" required placeholder="ชื่อโครงการ"></label>
+    <button type="submit">สร้าง</button>
+  </form>
+  <div class="actions">
+    <button type="button" id="project-export">ดาวน์โหลดไฟล์สำรอง</button>
+    <button type="button" id="project-import">กู้คืนจากไฟล์</button>
+  </div>
+  <input type="file" id="project-file" accept=".json,application/json" hidden>
+  <p><small>ไฟล์สำรองเป็น JSON การกู้คืนจะสร้างโครงการใหม่ ไม่เขียนทับโครงการเดิม</small></p>
+  <p id="project-status" role="status"></p>
+  <div class="actions"><button type="button" id="projects-close">ปิด</button></div>
+</dialog>
+
 <script src="/vendor/leaflet.js"></script>
 <script src="/notice.js"></script>
 <script src="/unify.js"></script>
 <script src="/area.js"></script>
 <script src="/view.js"></script>
+<script src="/project.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
