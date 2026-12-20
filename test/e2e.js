@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 const testTools = require('./e2e-tools');
+const testMove = require('./e2e-move');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8799;
@@ -37,7 +38,7 @@ async function main() {
     }
 
     // เปิดตรง ๆ โดยไม่ Login
-    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/draw.js', '/tools.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/draw.js', '/tools.js', '/move.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
     for (const p of paths) {
       const r = await fetch(BASE + p, { redirect: 'manual' });
       const body = await r.text();
@@ -89,8 +90,8 @@ async function main() {
     const expected = (groups) => {
       const units = bundle.units.filter((u) => groups.includes(u.group));
       const tenths = units.reduce((s, u) => s + u.tenths, 0);
-      const { formatArea } = require('../web/area');
-      return { markers: units.length, fills: units.length, legend: units.length, total: formatArea(tenths) };
+      const { describeArea } = require('../web/area');
+      return { markers: units.length, fills: units.length, legend: units.length, total: describeArea(tenths) };
     };
     const shot = async (name) => {
       await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
@@ -298,7 +299,7 @@ async function main() {
     await page.check('#measure-all');
     await measured();
     const thai = /[\u0E00-\u0E7F]/;
-    for (const [code, heading, unit] of [['en', 'Land Parcels', 'rai'], ['zh', '土地地块', '莱']]) {
+    for (const [code, heading, unit] of [['en', 'Land Parcels', 'Rai'], ['zh', '土地地块', '莱']]) {
       await page.selectOption('#lang', code);
       await measured();
       assert.equal(await page.locator('h1').innerText(), heading);
@@ -311,7 +312,14 @@ async function main() {
       for (const text of await page.locator('.measure-label').allInnerTexts()) assert.ok(!thai.test(text), text);
       await page.locator('.num').first().click({ force: true });
       const popup = await page.locator('.leaflet-popup-content').innerText();
-      assert.ok(!thai.test(popup.replace(/โคกกลอย/g, '')), popup);
+      assert.ok(!thai.test(popup), popup);
+      // ทุกจุดที่แสดงเนื้อที่ใช้รูปแบบเดียวกัน มีตารางเมตรต่อท้าย
+      const area = code === 'zh' ? /\d+ 莱 \d 颜 [\d.]+ 平方哇（[\d,.]+ 平方米）/ : /\d+ Rai \d Ngan [\d.]+ Sq\. Wa \([\d,.]+ m²\)/;
+      for (const text of [await page.locator('#total strong').innerText(), popup, await page.locator('#access-note').innerText(),
+        ...(await page.locator('#groups small, #access-row small, #legend small').allInnerTexts())]) assert.match(text, area, text);
+      const all = await page.locator('body').evaluate((b) => [...b.querySelectorAll('*')].filter((n) => !n.closest('#lang, script, dialog'))
+        .flatMap((n) => [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent)).join(' '));
+      assert.ok(!thai.test(all) && !all.includes('工'), all.match(/[\u0E00-\u0E7F工]+/g)?.join());
       await page.click('.leaflet-popup-close-button');
       await page.click('#settings-open');
       assert.ok(!thai.test(await page.locator('#settings').innerText()));
@@ -341,6 +349,7 @@ async function main() {
     console.log('ผ่าน: 3 ภาษา');
 
     await testTools({ page, ready, shot });
+    await testMove({ page, ready, shot });
 
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {

@@ -26,6 +26,7 @@
     <button type="button" id="tool-redo" title="ทำซ้ำ (Redo)" aria-label="ทำซ้ำ (Redo)" data-i18n-title="tool.redo" data-i18n-label="tool.redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10"/></svg></button>
     <button type="button" id="tool-delete" title="ลบรายการที่เลือก" aria-label="ลบรายการที่เลือก" data-i18n-title="tool.delete" data-i18n-label="tool.delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
     <button type="button" id="tool-clear" title="ลบทั้งหมด" aria-label="ลบทั้งหมด" data-i18n-title="tool.clear" data-i18n-label="tool.clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11l4 5M14 11l-4 5"/></svg></button>
+    <button type="button" id="tool-reset" title="คืนค่าตำแหน่งเริ่มต้น" aria-label="คืนค่าตำแหน่งเริ่มต้น" data-i18n-title="resetLayout" data-i18n-label="resetLayout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><circle cx="12" cy="12" r="2"/></svg></button>
     <button type="button" id="tool-visible" title="ซ่อนรายการทั้งหมด" aria-label="ซ่อนรายการทั้งหมด" data-i18n-title="tool.hide" data-i18n-label="tool.hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div id="tools-bar" hidden>
@@ -78,6 +79,7 @@
           <label class="row"><input type="checkbox" id="measure-width" data-measure="width"> <span data-i18n="measure.width">ความกว้างสูงสุด</span></label>
           <label class="row"><input type="checkbox" id="measure-length" data-measure="length"> <span data-i18n="measure.length">ความยาวสูงสุด</span></label>
         </div>
+        <button id="measure-reset" type="button" class="link" data-i18n="resetLayout">คืนค่าตำแหน่งเริ่มต้น</button>
         <small data-i18n="measureNote">ค่าประมาณจากภาพเส้นแปลง ไม่ใช่ผลการรังวัด</small>
       </details>
     </section>
@@ -143,6 +145,7 @@
 <script src="/notice.js"></script>
 <script src="/i18n.js"></script>
 <script src="/measure.js"></script>
+<script src="/move.js"></script>
 <script src="/draw.js"></script>
 <script src="/tools.js"></script>
 <script src="/unify.js"></script>

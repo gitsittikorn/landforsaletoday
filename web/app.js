@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -13,7 +13,7 @@
   // ----- ภาษา: ไทยเป็นค่าเริ่มต้น จำค่าที่เลือกไว้ใน LocalStorage -----
   let lang = LandI18n.load();
   const t = (key, ...args) => LandI18n.t(lang, key, ...args);
-  const areaText = (tenths) => LandArea.formatArea(tenths, lang);
+  const areaText = (tenths) => LandArea.describeArea(tenths, lang);
   const number = (value) => value.toLocaleString('en-US');
   function translatePage() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -115,9 +115,9 @@
 
   const popupFor = (u) => {
     const box = el('div', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}` }));
-    if (u.subdistrict) box.append(el('div', { textContent: t('subdistrict', u.subdistrict) }));
+    if (u.subdistrict) box.append(el('div', { textContent: t('subdistrict', LandI18n.dataText(lang, u.subdistrict)) }));
     for (const [label, tenths] of u.details) {
-      box.append(el('div', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)} (${t('sqm', number(LandArea.squareMeters(tenths)))})` }));
+      box.append(el('div', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }));
     }
     box.append(el('a', { href: u.googleMapsUrl, target: '_blank', rel: 'noopener noreferrer', textContent: 'Google Maps' }));
     return box;
@@ -320,7 +320,7 @@
         },
         popup: () => el('div', {}, el('b', { textContent: t('mergedTitle') }),
           el('div', { textContent: areaText(tenths) }),
-          el('div', { textContent: t('byDeed', number(LandArea.squareMeters(tenths))) })),
+          el('div', { textContent: t('byDeed') })),
       };
       $('pieces').textContent = merged.pieces > 1 ? t('piecesMany', merged.pieces) : t('piecesOne');
     }
@@ -344,6 +344,7 @@
   const LINE_HALF = 2; // ขยายถึงกึ่งกลางเส้นแปลง (พิกเซล)
   const measuring = new Set();
   const measureLayer = L.layerGroup().addTo(map);
+  const move = LandMove.init(map, L); // ตำแหน่งป้ายและเส้นที่ผู้ใช้จัดเอง
   let measureVersion = 0;
 
   async function renderMeasure() {
@@ -372,27 +373,31 @@
       }
     }
 
-    const line = (points, color, weight, extra) => L.polyline(points, { color, weight, interactive: false, ...extra }).addTo(measureLayer);
-    const label = (at, kind, meters) =>
-      L.marker(at, {
-        interactive: false, keyboard: false, zIndexOffset: 1000,
-        icon: L.divIcon({ className: 'measure-label', iconSize: [0, 0],
-          html: `<span data-kind="${kind}" style="border-color:${MEASURE_COLORS[kind]}">${t('short.' + kind)} ${t('meters', number(Math.round(meters)))}</span>` }),
-      }).addTo(measureLayer);
-    for (const result of results) {
+    const groups = available.filter((g) => selected.has(g)).join();
+    results.forEach((result, piece) => {
+      const keyOfMeasure = (name) => `land:${groups}:${piece}:${name}`;
+      // ป้ายของเส้น: ลากแยกได้ และเลื่อนตามเมื่อลากเส้น
+      const label = (key, kind, meters, anchor) =>
+        move.label({
+          group: measureLayer, key: key + ':label', anchor: () => LandMove.shift(anchor, move.offset(key)), zIndexOffset: 1000,
+          icon: L.divIcon({ className: 'measure-label', iconSize: [0, 0],
+            html: `<span data-kind="${kind}" style="border-color:${MEASURE_COLORS[kind]}">${t('short.' + kind)} ${t('meters', number(Math.round(meters)))}</span>` }),
+        });
       for (const side of LandMeasure.SIDES) {
         const { edges, meters, label: at } = result.sides[side];
         if (!measuring.has(side) || !at) continue;
-        line(edges, MEASURE_COLORS[side], 5, { className: 'measure-' + side });
-        label(at, side, meters);
+        const key = keyOfMeasure(side);
+        let text = null;
+        move.bar({
+          group: measureLayer, key, ties: [[at, at]], onUpdate: () => text?.update(),
+          lines: [{ points: edges, options: { color: MEASURE_COLORS[side], weight: 5, className: 'measure-' + side } }],
+        });
+        text = label(key, side, meters, at);
       }
       for (const kind of ['width', 'length']) {
         if (!measuring.has(kind)) continue;
-        const { line: [a, b], guides = [], meters } = result[kind];
-        line([a, b], '#fff', 6);
-        line([a, b], MEASURE_COLORS[kind], 2, { dashArray: '8 5', className: 'measure-' + kind });
-        for (const guide of guides) line(guide, '#fff', 1.5, { dashArray: '2 4' });
-        for (const end of [a, b]) L.circleMarker(end, { radius: 4, color: '#fff', weight: 2, fillColor: MEASURE_COLORS[kind], fillOpacity: 1, interactive: false }).addTo(measureLayer);
+        const { line: [a, b], guides, meters } = result[kind];
+        const key = keyOfMeasure(kind);
         // ป้ายความยาวอยู่คนละฝั่งกับจุดที่เส้นความกว้างตัดผ่าน จะได้ไม่ทับกัน
         let at = 0.5;
         if (kind === 'length') {
@@ -400,9 +405,27 @@
           const along = [0, 1].reduce((sum, i) => sum + ((c[i] + d[i]) / 2 - a[i]) * (b[i] - a[i]), 0) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
           at = along > 0.5 ? 0.25 : 0.75;
         }
-        label([a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at], kind, meters);
+        const ends = [];
+        let text = null;
+        move.bar({
+          group: measureLayer, key,
+          // ความยาวมีเส้นโยงไปปลายแปลงอยู่แล้ว ความกว้างโยงกลับจุดเดิมเมื่อถูกเลื่อน
+          ties: guides ? guides.map(([end, corner]) => [corner, end]) : [[a, a], [b, b]],
+          onUpdate: () => {
+            ends.forEach((end, i) => end.setLatLng(LandMove.shift([a, b][i], move.offset(key))));
+            text?.update();
+          },
+          lines: [
+            { points: [a, b], options: { color: '#fff', weight: 6 } },
+            { points: [a, b], options: { color: MEASURE_COLORS[kind], weight: 2, dashArray: '8 5', className: 'measure-' + kind } },
+          ],
+        });
+        for (const end of [a, b]) {
+          ends.push(L.circleMarker(LandMove.shift(end, move.offset(key)), { radius: 4, color: '#fff', weight: 2, fillColor: MEASURE_COLORS[kind], fillOpacity: 1, interactive: false }).addTo(measureLayer));
+        }
+        text = label(key, kind, meters, [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at]);
       }
-    }
+    });
     window.landMeasure = results;
     document.body.dataset.measure = 'ready';
   }
@@ -441,8 +464,8 @@
     const sum = (list) => list.reduce((total, u) => total + u.tenths, 0);
     $('total').replaceChildren(
       el('small', { textContent: t(shown.length ? 'totalSelected' : 'noneSelected') }),
-      el('strong', { textContent: areaText(sum(shown)) }),
-      el('small', { textContent: t('totalDetail', number(LandArea.squareMeters(sum(shown))), shown.length) }),
+      el('strong', {}, LandArea.formatArea(sum(shown), lang), el('span', { textContent: LandArea.squareSuffix(sum(shown), lang) })),
+      el('small', { textContent: t('totalDetail', shown.length) }),
       ...(unified ? [el('small', { id: 'pieces' })] : []),
       ...(access ? [el('small', { id: 'access-note', textContent: t('accessNote', areaText(link.tenths)) })] : [])
     );
@@ -677,6 +700,19 @@
   applySettings();
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();
-  tools = LandTools.init({ map, t, lang: () => lang });
+  tools = LandTools.init({ map, t, lang: () => lang, move });
+  // คืนค่าตำแหน่งเริ่มต้นของป้ายและเส้นบอกระยะทั้งหมด (ไม่ลบรายการที่วาด)
+  const resetLayout = () => {
+    move.reset();
+    renderMeasure();
+    tools.refresh();
+  };
+  const syncReset = () => {
+    $('measure-reset').disabled = $('tool-reset').disabled = !move.size();
+  };
+  move.onChange(syncReset);
+  syncReset();
+  $('measure-reset').addEventListener('click', resetLayout);
+  $('tool-reset').addEventListener('click', resetLayout);
   document.body.dataset.ready = 'true';
 })();

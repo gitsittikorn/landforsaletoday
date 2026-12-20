@@ -6,7 +6,7 @@ const path = require('path');
 const I18n = require('../web/i18n');
 const { NOTICES } = require('../web/notice');
 const { PRESETS } = require('../web/view');
-const { formatArea } = require('../web/area');
+const { formatArea, describeArea } = require('../web/area');
 
 const read = (name) => fs.readFileSync(path.join(__dirname, '..', 'web', name), 'utf8');
 
@@ -28,8 +28,16 @@ test('ข้อความในหน้าเว็บและชื่อ�
 
 test('หน่วยเนื้อที่ตามภาษา ค่าเริ่มต้นเป็นไทย', () => {
   assert.equal(formatArea(81881), '20 ไร่ 1 งาน 88.1 ตารางวา');
-  assert.equal(formatArea(4000 + 1000 + 5, 'en'), '1 rai 1 ngan 0.5 sq.wah');
+  assert.equal(formatArea(4000 + 1000 + 5, 'en'), '1 Rai 1 Ngan 0.5 Sq. Wa');
   assert.equal(formatArea(4000, 'zh'), '1 莱 0 颜 0 平方哇');
+});
+
+test('เนื้อที่พร้อมตารางเมตร: ไร่×1600 + งาน×400 + ตารางวา×4', () => {
+  const tenths = 12 * 4000 + 3 * 1000 + 224;
+  assert.equal(describeArea(tenths), '12 ไร่ 3 งาน 22.4 ตารางวา (20,489.6 ตร.ม.)');
+  assert.equal(describeArea(tenths, 'zh'), '12 莱 3 颜 22.4 平方哇（20,489.6 平方米）');
+  assert.equal(describeArea(tenths, 'en'), '12 Rai 3 Ngan 22.4 Sq. Wa (20,489.6 m²)');
+  assert.equal(describeArea(1), '0 ไร่ 0 งาน 0.1 ตารางวา (0.4 ตร.ม.)');
 });
 
 test('หน้า Login ก่อนเข้าระบบไม่มีข้อความเรื่องแปลงที่ดิน', () => {

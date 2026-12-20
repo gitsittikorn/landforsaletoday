@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
-const { formatArea } = require('../web/area');
+const { describeArea } = require('../web/area');
 
 const ROOT = path.resolve(__dirname, '..');
 const WRANGLER = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
@@ -67,7 +67,7 @@ async function testBuild(browser, build, port) {
       assert.equal(await page.locator('img.fill').count(), 0, 'ต้องไม่มีสีรายแปลง');
       assert.equal(await page.locator('img.merged').count(), 1);
       assert.ok(await page.locator('#parcels').isHidden());
-      assert.equal(await page.locator('#total strong').innerText(), formatArea(units.reduce((s, u) => s + u.tenths, 0)));
+      assert.equal(await page.locator('#total strong').innerText(), describeArea(units.reduce((s, u) => s + u.tenths, 0)));
       assert.equal(new URL(page.url()).searchParams.get('unified'), '1');
 
       const check = await page.evaluate((list) => ({

@@ -1,9 +1,9 @@
 // เครื่องมือบนแผนที่: วัดระยะ กล่องข้อความ Undo/Redo บันทึกใน LocalStorage
 // ใช้ชั้นแผนที่ (pane) ของตัวเอง ไม่แตะข้อมูลแปลงที่ดิน
 'use strict';
-/* global L, LandDraw */
+/* global L, LandDraw, LandMove */
 window.LandTools = {
-  init({ map, t, lang }) {
+  init({ map, t, lang, move }) {
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = 'landmap.drawings';
     const CACHE_KEY = 'landmap.translations';
@@ -23,8 +23,7 @@ window.LandTools = {
     let selected = null;
     let vertex = null; // จุดที่เลือกของเส้นที่เลือกอยู่
 
-    for (const [name, z] of [['tools', 620], ['toolText', 630], ['toolHandles', 640]]) map.createPane(name).style.zIndex = z;
-    map.getPane('tools').style.pointerEvents = 'none';
+    for (const [name, z] of [['tools', 620], ['toolText', 630], ['toolLabels', 635], ['toolHandles', 640]]) map.createPane(name).style.zIndex = z;
     const layer = L.layerGroup().addTo(map);
 
     let statusTimer = 0;
@@ -58,40 +57,64 @@ window.LandTools = {
     };
 
     // ----- วาดรายการ -----
-    const label = (kind) =>
-      L.marker([0, 0], { pane: 'toolHandles', interactive: false, keyboard: false, icon: L.divIcon({ className: 'tool-label ' + kind, iconSize: [0, 0], html: '<span></span>' }) });
     const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const icon = (kind) => L.divIcon({ className: 'tool-label ' + kind, iconSize: [0, 0], html: '<span></span>' });
 
-    /** เส้นพร้อมตัวเลขระยะ คืนฟังก์ชันปรับตำแหน่ง (ใช้ระหว่างลากจุดโดยไม่สร้างชั้นใหม่) */
+    /**
+     * เส้นพร้อมตัวเลขระยะ คืนฟังก์ชันปรับตำแหน่ง (ใช้ระหว่างลากจุดโดยไม่สร้างชั้นใหม่)
+     * points คือจุดวัดจริงเสมอ ส่วนที่แสดงอาจถูกเลื่อนตามที่ผู้ใช้จัด ตัวเลขคิดจากจุดจริง
+     */
     function drawLine(item, group) {
       const options = { pane: 'tools', interactive: false };
+      const barKey = `draw:${item.id}:bar`;
+      const real = L.polyline([], { ...options, color: '#fff', weight: 1.5, dashArray: '3 4', className: 'tool-real' }).addTo(group);
       const casing = L.polyline([], { ...options, color: '#111', weight: 6, className: 'tool-casing' }).addTo(group);
       const line = L.polyline([], { ...options, color: COLOR, weight: 3, className: 'tool-line', dashArray: item.draft ? '6 6' : null }).addTo(group);
       const parts = [casing, line];
-      if (mode === 'select' && !item.draft) {
-        // เส้นโปร่งใสหนา ให้แตะเลือกได้ง่ายบนมือถือ
-        const hit = L.polyline([], { pane: 'toolHandles', weight: 18, opacity: 0, className: 'tool-hit', bubblingMouseEvents: false }).addTo(group);
+      let points = item.points ?? [];
+      let shown = points;
+      let hit = null;
+      // ลากจัดตำแหน่งได้เฉพาะโหมดเลือก (เหมือนกล่องข้อความ) โหมดอื่นคลิกข้อมูลแปลงได้ตามเดิม
+      const editable = mode === 'select' && !item.draft;
+      if (editable) {
+        // เส้นโปร่งใสหนา: แตะเลือกและลากจัดตำแหน่งได้ง่ายบนมือถือ
+        hit = L.polyline([], { pane: 'tools', weight: 18, opacity: 0, className: 'tool-hit', bubblingMouseEvents: false }).addTo(group);
         hit.on('click', () => select(item.id));
         parts.push(hit);
       }
-      const labels = [];
-      const total = label('total');
-      return function update(points) {
-        for (const part of parts) part.setLatLngs(points);
+      const segmentLabels = [];
+      let totalLabel = null;
+      const text = (label, value) => {
+        const span = label.marker.getElement()?.firstChild;
+        if (span) span.textContent = value;
+      };
+      function labelAt(kind, key, anchor) {
+        if (!item.draft) return move.label({ group, key, anchor, pane: 'toolLabels', icon: icon(kind), movable: editable });
+        const marker = L.marker(anchor(), { pane: 'toolLabels', interactive: false, keyboard: false, icon: icon(kind) }).addTo(group);
+        return { marker, update: () => marker.setLatLng(anchor()), remove: () => marker.remove() };
+      }
+      function update(next = points) {
+        points = next;
+        const offset = item.draft ? null : move.offset(barKey);
+        shown = LandMove.shiftAll(points, offset);
+        for (const part of parts) part.setLatLngs(shown);
+        const last = points.length - 1;
+        real.setLatLngs(offset ? [points, [points[0], shown[0]], [points[last], shown[last]]] : []);
         const lengths = LandDraw.segments(points);
-        while (labels.length < lengths.length) labels.push(label('segment').addTo(group));
-        labels.forEach((marker, i) => {
-          if (i >= lengths.length) return marker.remove();
-          marker.setLatLng(middle(points[i], points[i + 1]));
-          const span = marker.getElement()?.firstChild;
-          if (span) span.textContent = t('distance', LandDraw.formatMeters(lengths[i]));
+        while (segmentLabels.length > lengths.length) segmentLabels.pop().remove();
+        lengths.forEach((meters, i) => {
+          segmentLabels[i] ??= labelAt('segment', `draw:${item.id}:seg:${i}`, () => middle(shown[i], shown[i + 1]));
+          segmentLabels[i].update();
+          text(segmentLabels[i], t('distance', LandDraw.formatMeters(meters)));
         });
         if (item.type === 'polyline' && lengths.length) {
-          total.setLatLng(points[points.length - 1]).addTo(group);
-          const span = total.getElement()?.firstChild;
-          if (span) span.textContent = t('distanceTotal', LandDraw.formatMeters(LandDraw.total(points)));
+          totalLabel ??= labelAt('total', `draw:${item.id}:total`, () => shown[shown.length - 1]);
+          totalLabel.update();
+          text(totalLabel, t('distanceTotal', LandDraw.formatMeters(LandDraw.total(points))));
         }
-      };
+      }
+      // ลากเส้นเพื่อจัดตำแหน่ง: เรียกหลังเส้นมีพิกัดแล้ว
+      return { update, movable: () => hit && move.drag(hit, barKey, () => update()) };
     }
 
     function handle(at, className, onClick) {
@@ -132,6 +155,7 @@ window.LandTools = {
       if (item.type !== 'polyline') return;
       item.points.slice(1).forEach((point, i) => {
         attach(handle(middle(item.points[i], point), 'middle'), () => {
+          move.drop(`draw:${item.id}:seg:`); // ลำดับช่วงเปลี่ยน ตำแหน่งป้ายช่วงกลับค่าเริ่มต้น
           points.splice(i + 1, 0, middle(points[i], points[i + 1]));
           return i + 1;
         });
@@ -168,13 +192,14 @@ window.LandTools = {
             drawText(item);
             continue;
           }
-          const update = drawLine(item, layer);
-          update(item.points);
-          if (mode === 'select' && item.id === selected) drawHandles(item, update);
+          const shape = drawLine(item, layer);
+          shape.update(item.points);
+          shape.movable();
+          if (mode === 'select' && item.id === selected) drawHandles(item, shape.update);
         }
       }
       if (draft.length) {
-        drawLine({ type: mode, draft: true }, layer)(draft);
+        drawLine({ type: mode, draft: true }, layer).update(draft);
         for (const point of draft) {
           L.circleMarker(point, { pane: 'toolHandles', radius: 4, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(layer);
         }
@@ -409,6 +434,7 @@ window.LandTools = {
       const item = find(selected);
       const points = item.points.filter((_, i) => i !== vertex);
       vertex = null;
+      move.drop(`draw:${item.id}:seg:`);
       replace({ ...item, points });
     });
     $('tool-clear').addEventListener('click', () => {

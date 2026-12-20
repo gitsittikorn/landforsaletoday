@@ -14,6 +14,7 @@ h2 { font-size: 12px; margin: 0 0 8px; color: var(--muted); font-weight: 600; le
 #toggle { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 2px 12px; font-size: 12px; }
 #total { padding: 4px 16px 12px; border-bottom: 1px solid var(--line); }
 #total strong { display: block; font-size: 21px; color: var(--accent); }
+#total strong span { font-size: 15px; font-weight: 600; }
 #total small { display: block; color: var(--muted); }
 #content { overflow-y: auto; min-height: 0; }
 #panel.collapsed #content { display: none; }
@@ -100,7 +101,7 @@ footer > * { flex: 1; margin: 0; }
 /* ระหว่างวาด คลิกต้องทะลุหมุดแปลงและรายการเดิมลงไปที่แผนที่ */
 .drawing { cursor: crosshair !important; }
 .drawing .leaflet-interactive { pointer-events: none !important; cursor: crosshair; }
-.tool-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #111d; color: #fff; border-radius: 6px; padding: 0 6px; font-size: 12px; line-height: 18px; pointer-events: none; }
+.tool-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #111d; color: #fff; border-radius: 6px; padding: 0 6px; font-size: 12px; line-height: 18px; }
 .tool-label.segment span { transform: translate(-50%, -135%); }
 .tool-label.total span { transform: translate(-50%, 8px); background: #ffd54f; color: #111; font-weight: 700; }
 .tool-text div { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: min(260px, 70vw); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; border-radius: 6px; padding: 3px 8px; text-align: center; }
@@ -126,4 +127,7 @@ footer > * { flex: 1; margin: 0; }
 #measure summary { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); cursor: pointer; padding: 4px 0; }
 #measure small { display: block; padding: 2px 0; }
 .measure-items { padding-left: 28px; }
-.measure-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #fff; border: 2px solid; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 18px; color: var(--ink); box-shadow: 0 1px 4px #000a; pointer-events: none; }
+.measure-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #fff; border: 2px solid; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 18px; color: var(--ink); box-shadow: 0 1px 4px #000a; }
+.measure-label span, .leaflet-interactive.tool-label span, .movable { cursor: move; touch-action: none; }
+#measure .link { padding: 4px 0; }
+#measure .link:disabled { opacity: .45; cursor: default; }
