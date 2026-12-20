@@ -361,8 +361,8 @@
     declutter();
     for (const box of document.querySelectorAll('#groups input')) box.checked = selected.has(box.value);
     for (const button of document.querySelectorAll('#presets button')) {
-      const wanted = button.dataset.groups.split(',');
-      button.setAttribute('aria-pressed', String(wanted.length === selected.size && wanted.every((g) => selected.has(g))));
+      const wanted = presetGroups(button);
+      button.setAttribute('aria-pressed', String(wanted.length > 0 && wanted.length === selected.size && wanted.every((g) => selected.has(g))));
     }
     $('legend').replaceChildren(
       ...shown.map((u) => {
@@ -389,9 +389,81 @@
       access
     );
 
+  // ----- ตั้งค่าการแสดงผล: จำเฉพาะตัวเลือกที่ซ่อน ตัวเลือกที่เพิ่มในอนาคตจึงแสดงเองโดยอัตโนมัติ -----
+  const STORAGE_KEY = 'landmap.hidden';
+  const hidden = new Set();
+  try {
+    JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').forEach((key) => hidden.add(key));
+  } catch {} // อ่านไม่ได้หรือค่าเสีย: แสดงทุกตัวเลือก
+  const save = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...hidden]));
+    } catch {} // เบราว์เซอร์ไม่ให้บันทึก: ใช้ได้จนกว่าจะปิดหน้า
+  };
+  // รายการอ่านจาก Checkbox ที่อยู่ในแผงจริง (แถวที่ระบบซ่อนเพราะไม่มีข้อมูลไม่นับ)
+  const boxes = () => [...$('panel').querySelectorAll('input[type=checkbox]')].filter((box) => !box.closest('[hidden]:not(#parcels)'));
+  const keyOf = (box) => box.id || 'group:' + box.value;
+  const nameOf = (box) => {
+    const row = box.closest('label');
+    return (row.querySelector('b') || row.querySelector('span') || row).textContent.trim();
+  };
+  const setChecked = (box, checked) => {
+    if (box.checked === checked) return;
+    box.checked = checked;
+    box.dispatchEvent(new Event('change')); // ใช้ทางเดียวกับการคลิกเอง แผนที่และยอดรวมจึงอัปเดตตาม
+  };
+  const presetGroups = (button) => button.dataset.groups.split(',').filter((g) => !hidden.has('group:' + g));
+
+  /** ซ่อน/แสดงแถวตามการตั้งค่า แถวที่ซ่อนต้องไม่ถูกเลือกค้างไว้ */
+  function applySettings() {
+    for (const box of boxes()) {
+      const hide = hidden.has(keyOf(box));
+      box.closest('label').classList.toggle('user-hidden', hide);
+      if (hide) setChecked(box, false);
+    }
+    for (const button of document.querySelectorAll('#presets button')) button.disabled = !presetGroups(button).length;
+  }
+
+  function listSettings() {
+    $('settings-list').replaceChildren(
+      ...boxes().map((box) => {
+        const toggle = el('input', { type: 'checkbox', role: 'switch', checked: !hidden.has(keyOf(box)) });
+        toggle.dataset.key = keyOf(box);
+        toggle.addEventListener('change', () => {
+          hidden[toggle.checked ? 'delete' : 'add'](keyOf(box));
+          save();
+          applySettings();
+        });
+        return el('li', {}, el('label', {}, el('span', { textContent: nameOf(box) }), toggle));
+      })
+    );
+  }
+
+  const showAll = () => {
+    hidden.clear();
+    save();
+    applySettings();
+  };
+  $('settings-open').addEventListener('click', () => {
+    listSettings();
+    $('settings').showModal();
+  });
+  $('settings-close').addEventListener('click', () => $('settings').close());
+  $('settings-all').addEventListener('click', () => {
+    showAll();
+    listSettings();
+  });
+  // คืนค่าเริ่มต้น: แสดงทุกตัวเลือก และเลือกเหมือนตอนเปิดเว็บครั้งแรก
+  $('settings-reset').addEventListener('click', () => {
+    showAll();
+    for (const box of boxes()) if (!box.closest('#groups')) setChecked(box, box.defaultChecked);
+    select(LandView.parseView('', available).groups);
+    listSettings();
+  });
+
   function select(groups) {
     selected.clear();
-    groups.filter((g) => available.includes(g)).forEach((g) => selected.add(g));
+    groups.filter((g) => available.includes(g) && !hidden.has('group:' + g)).forEach((g) => selected.add(g));
     render();
     fit();
     history.replaceState(null, '', currentQuery(false));
@@ -452,6 +524,7 @@
 
   map.setView(data.units[0].marker, 17);
   render();
+  applySettings();
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();
   document.body.dataset.ready = 'true';

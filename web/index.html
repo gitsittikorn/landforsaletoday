@@ -28,7 +28,10 @@
       <div id="presets"></div>
     </section>
     <section>
-      <h2>กลุ่มพื้นที่</h2>
+      <div class="section-head">
+        <h2>กลุ่มพื้นที่</h2>
+        <button id="settings-open" type="button" aria-haspopup="dialog" aria-label="ตั้งค่าการแสดงผล" title="ตั้งค่าการแสดงผล"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      </div>
       <div id="groups"></div>
       <label class="row" id="access-row" hidden><input type="checkbox" id="access"> <span><b>ทางเชื่อมแปลงเล็ก <i class="access-key"></i></b><small></small></span></label>
       <label class="row"><input type="checkbox" id="lines" checked> <span>เส้นรูปแปลง (ภาพจาก LandsMaps)</span></label>
@@ -56,6 +59,17 @@
     <button type="button" id="notice-retry">โหลดหน้าใหม่</button>
     <button type="button" id="notice-close">ปิด</button>
   </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">ตั้งค่าการแสดงผล</h2>
+  <p><small>เลือกตัวเลือกที่ต้องการให้แสดง ตัวเลือกที่ซ่อนจะถูกยกเลิกการเลือก (จำค่าไว้ในเบราว์เซอร์นี้)</small></p>
+  <ul id="settings-list"></ul>
+  <div class="actions">
+    <button type="button" id="settings-all">แสดงทั้งหมด</button>
+    <button type="button" id="settings-reset">คืนค่าเริ่มต้น</button>
+  </div>
+  <div class="actions"><button type="button" id="settings-close">ปิด</button></div>
 </dialog>
 
 <script src="/vendor/leaflet.js"></script>

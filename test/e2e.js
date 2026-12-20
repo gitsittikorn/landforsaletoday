@@ -176,6 +176,45 @@ async function main() {
     await ready();
     console.log('ผ่าน: ทางเชื่อมแปลงเล็ก');
 
+    // ตั้งค่าการแสดงผล: ซ่อนแล้วยกเลิกการเลือก จำค่าหลังรีเฟรช และคืนค่าได้
+    await page.goto(BASE + '/?preset=sale&access=1');
+    await ready();
+    const rows = () => page.locator('#panel input[type=checkbox]').evaluateAll((list) => list.map((b) => (b.id || b.value) + (b.checkVisibility() ? '' : ' (ซ่อน)')));
+    const allRows = await rows();
+    await page.click('#settings-open');
+    assert.equal(await page.locator('#settings-list li').count(), allRows.length);
+    await shot('settings');
+    for (const key of ['group:B', 'access', 'lines']) await page.uncheck(`#settings-list input[data-key="${key}"]`);
+    await page.click('#settings-close');
+    assert.deepEqual(await state(), expected(['A']));
+    assert.equal(await page.locator('path.access, #access-note').count(), 0);
+    assert.equal((await rows()).filter((r) => r.endsWith('(ซ่อน)')).length, 3);
+    await page.click('[data-preset=all]');
+    assert.deepEqual(await state(), expected(['A', 'D', 'C']), 'มุมมองด่วนต้องไม่เลือกตัวที่ซ่อน');
+    assert.equal(await page.getAttribute('[data-preset=all]', 'aria-pressed'), 'true');
+    assert.ok(await page.isDisabled('[data-preset=small]'));
+    await page.goto(BASE + '/?preset=sale&access=1');
+    await ready();
+    assert.deepEqual(await state(), expected(['A']), 'จำค่าหลังรีเฟรช');
+    assert.ok(!(await page.isChecked('#access')) && !(await page.isChecked('#lines')));
+    await page.click('#settings-open');
+    await page.click('#settings-all');
+    assert.deepEqual(await rows(), allRows, 'ตำแหน่งและลำดับเดิม');
+    assert.ok(!(await page.isChecked('#groups input[value=B]')));
+    await page.click('#settings-reset');
+    await page.click('#settings-close');
+    assert.deepEqual(await state(), expected(['A']));
+    assert.ok(await page.isChecked('#lines'));
+    for (const [name, viewport] of [['settings-tablet', { width: 834, height: 1112 }], ['settings-mobile', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(viewport);
+      await page.click('#settings-open');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await shot(name);
+      await page.click('#settings-close');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    console.log('ผ่าน: ตั้งค่าการแสดงผล');
+
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {
       const c = [...document.querySelectorAll('.num span')].map((n) => n.getBoundingClientRect());
