@@ -2,6 +2,7 @@
 * { box-sizing: border-box; }
 html, body, #map { height: 100%; margin: 0; }
 body { font-family: "Leelawadee UI", "Noto Sans Thai", Thonburi, system-ui, sans-serif; color: var(--ink); }
+:lang(zh-CN) body, body:lang(zh-CN) { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -74,3 +75,10 @@ footer > * { flex: 1; margin: 0; }
 #settings-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
 #settings-list label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .user-hidden { display: none !important; }
+
+.head-actions { display: flex; gap: 6px; align-items: center; }
+#lang { font: inherit; font-size: 12px; color: inherit; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 1px 6px; cursor: pointer; }
+#measure summary { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); cursor: pointer; padding: 4px 0; }
+#measure small { display: block; padding: 2px 0; }
+.measure-items { padding-left: 28px; }
+.measure-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #fff; border: 2px solid; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 18px; color: var(--ink); box-shadow: 0 1px 4px #000a; pointer-events: none; }

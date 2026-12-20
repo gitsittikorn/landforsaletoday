@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -10,20 +10,39 @@
   const toLogin = (reason) =>
     location.replace('/login?' + (reason ? 'reason=' + reason + '&' : '') + 'next=' + encodeURIComponent(location.pathname + location.search));
 
+  // ----- ภาษา: ไทยเป็นค่าเริ่มต้น จำค่าที่เลือกไว้ใน LocalStorage -----
+  let lang = LandI18n.load();
+  const t = (key, ...args) => LandI18n.t(lang, key, ...args);
+  const areaText = (tenths) => LandArea.formatArea(tenths, lang);
+  const number = (value) => value.toLocaleString('en-US');
+  function translatePage() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+    for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel));
+    for (const node of document.querySelectorAll('[data-i18n-title]')) node.title = t(node.dataset.i18nTitle);
+    $('toggle').textContent = t($('panel').classList.contains('collapsed') ? 'show' : 'hide');
+    $('lang').value = lang;
+  }
+  let applyLanguage = translatePage; // เมื่อแผนที่พร้อมแล้วจะวาดใหม่ด้วย
+  translatePage();
+  $('lang').addEventListener('change', () => {
+    lang = $('lang').value;
+    LandI18n.save(lang);
+    applyLanguage();
+  });
+
   // modal แจ้งสาเหตุ: kind เป็นชื่อใน LandNotice.NOTICES หรือ 'help' (แสดงทุกสาเหตุ)
   function notify(kind, code = '') {
     const help = kind === 'help';
-    const notice = help ? { title: 'ใช้งานไม่ได้ เกิดจากอะไรได้บ้าง', cause: '', action: '' } : LandNotice.NOTICES[kind];
+    const translated = (name) => LandI18n.notice(lang, name, LandNotice.NOTICES[name]);
+    const notice = help ? { title: t('helpTitle'), cause: '', action: '' } : translated(kind);
     $('notice').dataset.kind = kind;
     $('notice-title').textContent = notice.title;
     $('notice-cause').textContent = notice.cause;
     $('notice-action').textContent = notice.action;
-    $('notice-code').textContent = code ? 'รหัส: ' + code : '';
+    $('notice-code').textContent = code ? t('code', code) : '';
     const all = help
-      ? [...Object.values(LandNotice.NOTICES),
-         { title: 'ถูกพากลับหน้า Login', cause: 'เข้าใช้ได้ครั้งละ 1 ชั่วโมง', action: 'เข้าสู่ระบบใหม่' },
-         { title: 'Login ไม่ได้ชั่วคราว', cause: 'ใส่รหัสผิด 5 ครั้งภายใน 15 นาที', action: 'รอ 15 นาที' },
-         { title: 'เห็นหน้า error ของ Cloudflare (เช่น 1027)', cause: 'ถึงโควตาของวันนี้', action: 'ลองใหม่หลัง 07:00 น.' }]
+      ? [...Object.keys(LandNotice.NOTICES).map(translated), ...LandI18n.extraNotices(lang)]
       : [];
     $('notice-all').replaceChildren(...all.map((n) => el('li', {}, el('b', { textContent: n.title }), el('span', { textContent: n.cause + ' · ' + n.action }))));
     if (!$('notice').open) $('notice').showModal();
@@ -39,7 +58,7 @@
     try {
       response = await fetch(url, { credentials: 'same-origin' });
     } catch {
-      throw Object.assign(new Error('เชื่อมต่อไม่ได้'), { kind: 'offline' });
+      throw Object.assign(new Error(t('offlineError')), { kind: 'offline' });
     }
     if (response.status === 401) {
       toLogin('expired');
@@ -65,21 +84,24 @@
     document.addEventListener('visibilitychange', checkExpiry);
     data = await getJson('/api/data');
   } catch (error) {
-    $('total').textContent = 'โหลดข้อมูลไม่สำเร็จ (' + error.message + ')';
+    delete $('total').dataset.i18n;
+    $('total').textContent = t('loadFailed', error.message);
     notify(error.kind || 'server', error.message);
     return;
   }
 
+  delete $('total').dataset.i18n; // ต่อจากนี้ยอดรวมวาดโดย render()
   const available = data.groups.map((g) => g.id);
+  const groupName = (g) => g.names?.[lang] || g.name;
   const view = LandView.parseView(location.search, available);
   const selected = new Set(view.groups);
 
   const link = data.accessLink; // ข้อมูลชุดเก่าไม่มีทางเชื่อม: ซ่อนตัวเลือก
   let access = Boolean(link) && view.access;
   const map = L.map('map', { maxZoom: 21, zoomSnap: 0.25, zoomControl: false });
-  L.control.zoom({ position: 'topright' }).addTo(map);
+  const zoomControl = L.control.zoom({ position: 'topright' }).addTo(map);
   const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 21, maxNativeZoom: 18, attribution: 'ภาพถ่าย: Esri World Imagery | เส้นแปลง: LandsMaps กรมที่ดิน',
+    maxZoom: 21, maxNativeZoom: 18, attribution: t('attribution'),
   }).addTo(map);
   // เตือนครั้งเดียวเมื่อภาพดาวเทียมโหลดไม่ได้หลายแผ่น
   let tileFailures = 0;
@@ -92,10 +114,10 @@
   ).addTo(map);
 
   const popupFor = (u) => {
-    const box = el('div', {}, el('b', { textContent: `${u.order}. โฉนด ${u.parcelNo}` }));
-    if (u.subdistrict) box.append(el('div', { textContent: 'ต.' + u.subdistrict }));
+    const box = el('div', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}` }));
+    if (u.subdistrict) box.append(el('div', { textContent: t('subdistrict', u.subdistrict) }));
     for (const [label, tenths] of u.details) {
-      box.append(el('div', { textContent: `${label} ${LandArea.formatArea(tenths)} (${LandArea.squareMeters(tenths).toLocaleString('en-US')} ตร.ม.)` }));
+      box.append(el('div', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)} (${t('sqm', number(LandArea.squareMeters(tenths)))})` }));
     }
     box.append(el('a', { href: u.googleMapsUrl, target: '_blank', rel: 'noopener noreferrer', textContent: 'Google Maps' }));
     return box;
@@ -112,13 +134,13 @@
     const layers = [];
     if (u.fill) layers.push(L.imageOverlay(u.fill.url, u.fill.bounds, { pane: 'fills', className: 'fill' }));
     const marker = L.marker(u.marker, {
-      title: 'โฉนด ' + u.parcelNo,
+      title: t('deed', u.parcelNo),
       icon: L.divIcon({
         className: 'num' + (u.offered ? '' : ' unsold'),
         html: `<span style="background:${u.color}">${Number(u.order)}</span>`,
         iconSize: u.offered ? [22, 22] : [18, 18],
       }),
-    }).bindPopup(popupFor(u), { autoPanPadding: [56, 24] }); // เว้นที่ให้ปุ่มซูม
+    }).bindPopup(() => popupFor(u), { autoPanPadding: [56, 24] }); // เว้นที่ให้ปุ่มซูม
     layers.push(marker);
 
     const mask = document.createElement('canvas');
@@ -147,10 +169,10 @@
       L.polygon(link.rings, { color: '#fff', weight: 2, dashArray: '6 5', fill: false, interactive: false }),
     ] : []
   );
-  const accessPopup = () => el('div', {}, el('b', { textContent: 'ทางเชื่อมแปลงเล็ก' }),
-    el('div', { textContent: `ส่วนหนึ่งของแปลงลำดับที่ ${link.order}` }),
-    el('div', { textContent: `พื้นที่โดยประมาณ ${LandArea.formatArea(link.tenths)}` }),
-    el('div', { textContent: 'ไม่รวมในพื้นที่ขาย' }));
+  const accessPopup = () => el('div', {}, el('b', { textContent: t('access') }),
+    el('div', { textContent: t('accessPart', link.order) }),
+    el('div', { textContent: t('accessArea', areaText(link.tenths)) }),
+    el('div', { textContent: t('notForSale') }));
 
   map.on('click', (e) => {
     const { lat, lng } = e.latlng;
@@ -294,11 +316,11 @@
           const x = Math.floor((longitude - west) / res), y = Math.floor((north - latitude) / res);
           return x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] === 1;
         },
-        popup: () => el('div', {}, el('b', { textContent: 'ผืนรวมตามกลุ่มที่เลือก' }),
-          el('div', { textContent: LandArea.formatArea(tenths) }),
-          el('div', { textContent: LandArea.squareMeters(tenths).toLocaleString('en-US') + ' ตร.ม. (ตามโฉนด)' })),
+        popup: () => el('div', {}, el('b', { textContent: t('mergedTitle') }),
+          el('div', { textContent: areaText(tenths) }),
+          el('div', { textContent: t('byDeed', number(LandArea.squareMeters(tenths))) })),
       };
-      $('pieces').textContent = merged.pieces > 1 ? `แยกเป็น ${merged.pieces} ผืนที่ไม่ติดกันบนแผนที่` : 'ติดกันเป็นผืนเดียวบนแผนที่';
+      $('pieces').textContent = merged.pieces > 1 ? t('piecesMany', merged.pieces) : t('piecesOne');
     }
     mergedFill.addTo(map);
     showLines();
@@ -313,6 +335,74 @@
     mergedFill.removeFrom(map);
     showLines();
     delete document.body.dataset.unified;
+  }
+
+  // ----- เส้นบอกระยะ: วัดจากเส้นรอบพื้นที่ที่เลือก (Polygon พิกัดจริงที่สกัดจากภาพเส้นแปลง) -----
+  const MEASURE_COLORS = { north: '#1565c0', south: '#c62828', east: '#ef6c00', west: '#6a1b9a', width: '#00838f', length: '#111111' };
+  const LINE_HALF = 2; // ขยายถึงกึ่งกลางเส้นแปลง (พิกเซล)
+  const measuring = new Set();
+  const measureLayer = L.layerGroup().addTo(map);
+  let measureVersion = 0;
+
+  async function renderMeasure() {
+    const mine = ++measureVersion;
+    measureLayer.clearLayers();
+    window.landMeasure = null;
+    if (!measuring.size) {
+      delete document.body.dataset.measure;
+      return;
+    }
+    document.body.dataset.measure = 'pending';
+    await Promise.all(units.map((u) => u.loaded));
+    if (mine !== measureVersion) return; // ตัวเลือกเปลี่ยนระหว่างรอ
+
+    const chosen = units.filter((u) => selected.has(u.group) && u.fill);
+    const results = [];
+    if (chosen.length) {
+      const grid = mergeMasks(chosen, units.filter((u) => u.fill && !selected.has(u.group)));
+      const { width, height, west, north, res } = grid;
+      const loops = LandUnify.outline(LandUnify.dilate(grid.mask, width, height, LINE_HALF), width, height);
+      for (const loop of loops) {
+        // พื้นที่เป็นบวกคือเส้นรอบนอก (ลบคือรู) และข้ามเศษชิ้นเล็ก
+        const area = loop.reduce((sum, [x, y], i) => sum + x * loop[(i + 1) % loop.length][1] - loop[(i + 1) % loop.length][0] * y, 0) / 2;
+        if (area < SPECK * 4) continue;
+        results.push(LandMeasure.measure(LandUnify.simplify(loop, 3).map(([x, y]) => [north - y * res, west + x * res])));
+      }
+    }
+
+    const line = (points, color, weight, extra) => L.polyline(points, { color, weight, interactive: false, ...extra }).addTo(measureLayer);
+    const label = (at, kind, meters) =>
+      L.marker(at, {
+        interactive: false, keyboard: false, zIndexOffset: 1000,
+        icon: L.divIcon({ className: 'measure-label', iconSize: [0, 0],
+          html: `<span data-kind="${kind}" style="border-color:${MEASURE_COLORS[kind]}">${t('short.' + kind)} ${t('meters', number(Math.round(meters)))}</span>` }),
+      }).addTo(measureLayer);
+    for (const result of results) {
+      for (const side of LandMeasure.SIDES) {
+        const { edges, meters, label: at } = result.sides[side];
+        if (!measuring.has(side) || !at) continue;
+        line(edges, MEASURE_COLORS[side], 5, { className: 'measure-' + side });
+        label(at, side, meters);
+      }
+      for (const kind of ['width', 'length']) {
+        if (!measuring.has(kind)) continue;
+        const { line: [a, b], guides = [], meters } = result[kind];
+        line([a, b], '#fff', 6);
+        line([a, b], MEASURE_COLORS[kind], 2, { dashArray: '8 5', className: 'measure-' + kind });
+        for (const guide of guides) line(guide, '#fff', 1.5, { dashArray: '2 4' });
+        for (const end of [a, b]) L.circleMarker(end, { radius: 4, color: '#fff', weight: 2, fillColor: MEASURE_COLORS[kind], fillOpacity: 1, interactive: false }).addTo(measureLayer);
+        // ป้ายความยาวอยู่คนละฝั่งกับจุดที่เส้นความกว้างตัดผ่าน จะได้ไม่ทับกัน
+        let at = 0.5;
+        if (kind === 'length') {
+          const [c, d] = result.width.line;
+          const along = [0, 1].reduce((sum, i) => sum + ((c[i] + d[i]) / 2 - a[i]) * (b[i] - a[i]), 0) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
+          at = along > 0.5 ? 0.25 : 0.75;
+        }
+        label([a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at], kind, meters);
+      }
+    }
+    window.landMeasure = results;
+    document.body.dataset.measure = 'ready';
   }
 
   // หมุดที่ซ้อนกันตอนซูมออกจะถูกแยกออก มีเส้นชี้กลับตำแหน่งจริง
@@ -348,11 +438,11 @@
     const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order || b.offered - a.offered);
     const sum = (list) => list.reduce((total, u) => total + u.tenths, 0);
     $('total').replaceChildren(
-      el('small', { textContent: shown.length ? 'พื้นที่รวมที่เลือก' : 'ยังไม่ได้เลือกกลุ่ม' }),
-      el('strong', { textContent: LandArea.formatArea(sum(shown)) }),
-      el('small', { textContent: `${LandArea.squareMeters(sum(shown)).toLocaleString('en-US')} ตร.ม. · ${shown.length} รายการ` }),
+      el('small', { textContent: t(shown.length ? 'totalSelected' : 'noneSelected') }),
+      el('strong', { textContent: areaText(sum(shown)) }),
+      el('small', { textContent: t('totalDetail', number(LandArea.squareMeters(sum(shown))), shown.length) }),
       ...(unified ? [el('small', { id: 'pieces' })] : []),
-      ...(access ? [el('small', { id: 'access-note', textContent: `(พื้นที่ทางเชื่อมแปลงเล็ก ${LandArea.formatArea(link.tenths)} ไม่รวมในพื้นที่ขาย · ค่าประมาณ)` })] : [])
+      ...(access ? [el('small', { id: 'access-note', textContent: t('accessNote', areaText(link.tenths)) })] : [])
     );
     accessLayer[access ? 'addTo' : 'removeFrom'](map);
     $('access').checked = access;
@@ -368,8 +458,8 @@
       ...shown.map((u) => {
         const button = el('button', { type: 'button' },
           el('span', { className: 'swatch' }),
-          el('span', {}, el('b', { textContent: `${u.order}. โฉนด ${u.parcelNo}${u.tag ? ' · ' + u.tag : ''}` }),
-            ...u.details.map(([label, tenths]) => el('small', { textContent: `${label} ${LandArea.formatArea(tenths)}` }))));
+          el('span', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}${u.tag ? ' · ' + LandI18n.dataText(lang, u.tag) : ''}` }),
+            ...u.details.map(([label, tenths]) => el('small', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }))));
         button.querySelector('.swatch').style.background = u.color;
         button.addEventListener('click', () => {
           if (u.fill) map.fitBounds(u.fill.bounds, { maxZoom: 19, ...panelPadding() });
@@ -378,6 +468,7 @@
         return el('li', {}, button);
       })
     );
+    renderMeasure();
   }
 
   const currentQuery = (withView) =>
@@ -405,7 +496,8 @@
   const keyOf = (box) => box.id || 'group:' + box.value;
   const nameOf = (box) => {
     const row = box.closest('label');
-    return (row.querySelector('b') || row.querySelector('span') || row).textContent.trim();
+    const name = (row.querySelector('b') || row.querySelector('span') || row).textContent.trim();
+    return box.closest('#measure') ? `${t('measure')}: ${name}` : name;
   };
   const setChecked = (box, checked) => {
     if (box.checked === checked) return;
@@ -413,13 +505,36 @@
     box.dispatchEvent(new Event('change')); // ใช้ทางเดียวกับการคลิกเอง แผนที่และยอดรวมจึงอัปเดตตาม
   };
 
+  const measureAll = $('measure-all');
+  const measureBoxes = [...document.querySelectorAll('#measure input[data-measure]')];
+  const shownMeasureBoxes = () => measureBoxes.filter((box) => !hidden.has(keyOf(box)));
+  function syncMeasureAll() {
+    const shown = shownMeasureBoxes();
+    measureAll.checked = shown.length > 0 && shown.every((box) => box.checked);
+    measureAll.indeterminate = !measureAll.checked && shown.some((box) => box.checked);
+  }
+  for (const box of measureBoxes) {
+    box.addEventListener('change', () => {
+      measuring[box.checked ? 'add' : 'delete'](box.dataset.measure);
+      syncMeasureAll();
+      renderMeasure();
+    });
+  }
+  measureAll.addEventListener('change', () => {
+    const wanted = measureAll.checked;
+    for (const box of shownMeasureBoxes()) setChecked(box, wanted);
+  });
+
   /** ซ่อน/แสดงแถวตามการตั้งค่า แถวที่ซ่อนต้องไม่ถูกเลือกค้างไว้ */
   function applySettings() {
     for (const box of boxes()) {
       const hide = hidden.has(keyOf(box));
       box.closest('label').classList.toggle('user-hidden', hide);
-      if (hide) setChecked(box, false);
+      // "แสดงทั้งหมด" เป็นเพียงปุ่มรวม ซ่อนแล้วไม่ล้างระยะที่เลือกไว้
+      if (hide && box !== measureAll) setChecked(box, false);
     }
+    $('measure-section').classList.toggle('user-hidden', boxes().filter((box) => box.closest('#measure')).every((box) => hidden.has(keyOf(box))));
+    syncMeasureAll();
     // มุมมองด่วนต้องใช้ทุกกลุ่มของมัน: ซ่อนกลุ่มใดกลุ่มหนึ่งก็ซ่อนปุ่มนั้น
     const presets = [...document.querySelectorAll('#presets button')];
     for (const button of presets) button.classList.toggle('user-hidden', button.dataset.groups.split(',').some((g) => hidden.has('group:' + g)));
@@ -474,28 +589,34 @@
   for (const preset of LandView.PRESETS) {
     const groups = preset.groups.filter((g) => available.includes(g));
     if (groups.length !== preset.groups.length && preset.id !== 'all') continue;
-    const button = el('button', { type: 'button', textContent: preset.name });
+    const button = el('button', { type: 'button', textContent: t('preset.' + preset.id) });
     button.dataset.groups = groups.join(',');
     button.dataset.preset = preset.id;
     button.addEventListener('click', () => select(groups));
     $('presets').append(button);
   }
 
+  const groupLabels = [];
   for (const group of data.groups) {
     const total = units.filter((u) => u.group === group.id).reduce((sum, u) => sum + u.tenths, 0);
     const box = el('input', { type: 'checkbox', value: group.id });
+    const name = el('b', { textContent: groupName(group) });
+    const size = el('small', { textContent: areaText(total) });
+    groupLabels.push(() => {
+      name.textContent = groupName(group);
+      size.textContent = areaText(total);
+    });
     box.addEventListener('change', () =>
       select(available.filter((g) => (g === group.id ? box.checked : selected.has(g))))
     );
     $('groups').append(
       el('label', { className: 'row' }, box,
-        el('span', {}, el('b', { textContent: group.name }), el('small', { textContent: LandArea.formatArea(total) })))
+        el('span', {}, name, size))
     );
   }
 
   if (link) {
     $('access-row').hidden = false;
-    $('access-row').querySelector('small').textContent = `โดยประมาณ ${LandArea.formatArea(link.tenths)} · ไม่รวมในพื้นที่ขาย`;
   }
   $('access').addEventListener('change', (e) => {
     access = e.target.checked;
@@ -510,21 +631,45 @@
   });
   $('toggle').addEventListener('click', () => {
     const collapsed = $('panel').classList.toggle('collapsed');
-    $('toggle').textContent = collapsed ? 'แสดง' : 'ซ่อน';
+    $('toggle').textContent = t(collapsed ? 'show' : 'hide');
     $('toggle').setAttribute('aria-expanded', String(!collapsed));
   });
   $('share').addEventListener('click', async () => {
     history.replaceState(null, '', currentQuery(true));
     try {
       await navigator.clipboard.writeText(location.href);
-      $('share').textContent = 'คัดลอกแล้ว';
+      $('share').textContent = t('copied');
     } catch {
-      $('share').textContent = 'คัดลอกจากแถบที่อยู่ได้เลย';
+      $('share').textContent = t('copyManually');
     }
-    setTimeout(() => ($('share').textContent = 'คัดลอกลิงก์มุมมองนี้'), 2500);
+    setTimeout(() => ($('share').textContent = t('share')), 2500);
   });
 
+  // ข้อความที่สร้างด้วยสคริปต์ (ส่วนที่อยู่ใน HTML แปลโดย translatePage)
+  function translateMap() {
+    for (const button of document.querySelectorAll('#presets button')) button.textContent = t('preset.' + button.dataset.preset);
+    for (const update of groupLabels) update();
+    if (link) $('access-row').querySelector('small').textContent = t('accessHint', areaText(link.tenths));
+    for (const u of units) {
+      u.pin.options.title = t('deed', u.parcelNo);
+      if (u.pin.getElement()) u.pin.getElement().title = u.pin.options.title;
+    }
+    for (const [selector, key] of [['.leaflet-control-zoom-in', 'zoomIn'], ['.leaflet-control-zoom-out', 'zoomOut']]) {
+      const node = zoomControl.getContainer().querySelector(selector);
+      node.title = t(key);
+      node.setAttribute('aria-label', t(key));
+    }
+    map.attributionControl.removeAttribution(satellite.options.attribution);
+    satellite.options.attribution = t('attribution');
+    map.attributionControl.addAttribution(satellite.options.attribution);
+  }
+  applyLanguage = () => {
+    translatePage();
+    translateMap();
+    render();
+  };
   map.setView(data.units[0].marker, 17);
+  translateMap(); // หลัง setView: ชั้นภาพถ่ายจึงลงเครดิตแล้ว เปลี่ยนภาษาได้โดยไม่ซ้ำ
   render();
   applySettings();
   if (view.center) map.setView(view.center, view.zoom, { animate: false });

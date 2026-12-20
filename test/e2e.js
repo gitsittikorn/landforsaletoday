@@ -36,7 +36,7 @@ async function main() {
     }
 
     // เปิดตรง ๆ โดยไม่ Login
-    const paths = ['/', '/index.html', '/app.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
     for (const p of paths) {
       const r = await fetch(BASE + p, { redirect: 'manual' });
       const body = await r.text();
@@ -55,6 +55,14 @@ async function main() {
     await page.goto(BASE + '/');
     assert.match(page.url(), /\/login\?next=/);
     await page.screenshot({ path: path.join(SHOTS, 'login.png') });
+    await page.selectOption('#lang', 'en');
+    assert.equal(await page.locator('h1').innerText(), 'Land Parcel Map');
+    await page.fill('#username', 'admin');
+    await page.fill('#password', 'wrong-password');
+    await page.click('button[type=submit]');
+    await page.locator('.error', { hasText: 'Wrong username or password' }).waitFor();
+    await page.screenshot({ path: path.join(SHOTS, 'login-en.png') });
+    await page.selectOption('#lang', 'th');
     await page.fill('#username', 'admin');
     await page.fill('#password', 'wrong-password');
     await page.click('button[type=submit]');
@@ -179,7 +187,10 @@ async function main() {
     // ตั้งค่าการแสดงผล: ซ่อนแล้วยกเลิกการเลือก จำค่าหลังรีเฟรช และคืนค่าได้
     await page.goto(BASE + '/?preset=sale&access=1');
     await ready();
-    const rows = () => page.locator('#panel input[type=checkbox]').evaluateAll((list) => list.map((b) => (b.id || b.value) + (b.checkVisibility() ? '' : ' (ซ่อน)')));
+    const rows = () => page.locator('#panel input[type=checkbox]').evaluateAll((list) => {
+      document.querySelector('#measure').open = true; // กลุ่มย่อ/ขยาย ไม่ใช่การซ่อนจากการตั้งค่า
+      return list.map((b) => (b.id || b.value) + (b.checkVisibility() ? '' : ' (ซ่อน)'));
+    });
     const allRows = await rows();
     await page.click('#settings-open');
     assert.equal(await page.locator('#settings-list li').count(), allRows.length);
@@ -229,6 +240,104 @@ async function main() {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     console.log('ผ่าน: ตั้งค่าการแสดงผล');
+
+    // ขนาดพื้นที่: ย่อ/ขยาย เส้นและตัวเลข อัปเดตตามมุมมอง และซ่อนผ่านเมนูตั้งค่า
+    await page.goto(BASE + '/?preset=big');
+    await ready();
+    assert.ok(await page.locator('#measure-north').isHidden(), 'เริ่มต้นย่อไว้');
+    await page.click('#measure summary');
+    const measured = async () => {
+      await page.locator('body[data-measure=ready]').waitFor();
+      return page.evaluate(() => window.landMeasure);
+    };
+    const labels = () => page.locator('.measure-label span').evaluateAll((list) => list.map((n) => n.dataset.kind).sort());
+    await page.check('#measure-north');
+    await measured();
+    assert.deepEqual([...new Set(await labels())], ['north']);
+    assert.ok(await page.evaluate(() => document.querySelector('#measure-all').indeterminate));
+    await page.check('#measure-all');
+    let results = await measured();
+    assert.deepEqual([...new Set(await labels())], ['east', 'length', 'north', 'south', 'west', 'width']);
+    for (const [preset, groups] of [['big', ['A']], ['small', ['B']], ['sale', ['A', 'B']], ['all', ['A', 'B', 'D', 'C']]]) {
+      await page.click(`[data-preset=${preset}]`);
+      results = await measured();
+      const deed = bundle.units.filter((u) => groups.includes(u.group)).reduce((s, u) => s + u.tenths * 0.4, 0);
+      const ratio = results.reduce((s, r) => s + r.area, 0) / deed;
+      assert.ok(ratio > 0.95 && ratio < 1.1, `${preset}: Polygon ที่ใช้วัดเทียบโฉนด ${ratio.toFixed(3)}`);
+      const round = (r) => `กว้าง ${Math.round(r.width.meters)} ยาว ${Math.round(r.length.meters)} น/ต/ออก/ตก ${['north', 'south', 'east', 'west'].map((s) => Math.round(r.sides[s].meters)).join('/')}`;
+      console.log(`  วัด ${preset}: พื้นที่ ${Math.round(ratio * 100)}% ของโฉนด · ${results.map(round).join(' | ')}`);
+      await shot('measure-' + preset);
+    }
+    await page.check('#unified');
+    await page.locator('body[data-unified=ready]').waitFor();
+    assert.ok((await measured()).length, 'วัดได้ในมุมมองผืนรวม');
+    await shot('measure-unified');
+    await page.uncheck('#unified');
+    for (const key of ['group:A', 'group:B', 'group:D', 'group:C']) await page.uncheck(`#groups input[value=${key.slice(6)}]`);
+    assert.equal(await page.locator('.measure-label').count(), 0, 'ไม่เลือกกลุ่ม ไม่มีเส้น');
+    await page.click('[data-preset=big]');
+    await page.click('#settings-open');
+    await page.uncheck('#settings-list input[data-key="measure-all"]');
+    assert.ok(await page.isChecked('#measure-north'), 'ซ่อนปุ่มแสดงทั้งหมดไม่ล้างระยะ');
+    await page.uncheck('#settings-list input[data-key="measure-north"]');
+    await measured();
+    assert.ok(!(await labels()).includes('north'));
+    for (const k of ['south', 'east', 'west', 'width', 'length']) await page.uncheck(`#settings-list input[data-key="measure-${k}"]`);
+    assert.ok(await page.locator('#measure-section').isHidden());
+    assert.equal(await page.locator('.measure-label').count(), 0);
+    await page.click('#settings-all');
+    await page.click('#settings-close');
+    assert.ok(await page.locator('#measure-section').isVisible());
+    console.log('ผ่าน: ขนาดพื้นที่');
+
+    // 3 ภาษา: สลับแล้วข้อความเปลี่ยน ข้อมูลคงเดิม และจำค่าไว้
+    await page.goto(BASE + '/?preset=sale&access=1');
+    await ready();
+    await page.click('#measure summary');
+    await page.check('#measure-all');
+    await measured();
+    const thai = /[\u0E00-\u0E7F]/;
+    for (const [code, heading, unit] of [['en', 'Land Parcels', 'rai'], ['zh', '土地地块', '莱']]) {
+      await page.selectOption('#lang', code);
+      await measured();
+      assert.equal(await page.locator('h1').innerText(), heading);
+      assert.match(await page.locator('#total strong').innerText(), new RegExp(unit));
+      assert.equal((await state()).legend, expected(['A', 'B']).legend);
+      // ข้อความไทยที่เหลือได้เฉพาะชื่อในตัวเลือกภาษาและชื่อตำบล
+      const panel = await page.locator('#panel').evaluate((p) => [...p.querySelectorAll('*')].filter((n) => !n.closest('#lang'))
+        .flatMap((n) => [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent)).join(' '));
+      assert.ok(!thai.test(panel), `${code} ยังมีภาษาไทย: ${panel.match(/[\u0E00-\u0E7F ]+/g)?.join(',')}`);
+      for (const text of await page.locator('.measure-label').allInnerTexts()) assert.ok(!thai.test(text), text);
+      await page.locator('.num').first().click({ force: true });
+      const popup = await page.locator('.leaflet-popup-content').innerText();
+      assert.ok(!thai.test(popup.replace(/โคกกลอย/g, '')), popup);
+      await page.click('.leaflet-popup-close-button');
+      await page.click('#settings-open');
+      assert.ok(!thai.test(await page.locator('#settings').innerText()));
+      await page.click('#settings-close');
+      await page.click('#help');
+      assert.ok(!thai.test(await page.locator('#notice').innerText()));
+      await page.click('#notice-close');
+      await shot('lang-' + code);
+      await page.reload();
+      await ready();
+      assert.equal(await page.locator('#lang').inputValue(), code, 'จำภาษาหลังรีเฟรช');
+      assert.equal(await page.locator('h1').innerText(), heading);
+      await page.click('#measure summary');
+      await page.check('#measure-all');
+    }
+    for (const [name, viewport] of [['lang-tablet', { width: 834, height: 1112 }], ['lang-mobile', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(viewport);
+      await page.selectOption('#lang', 'en');
+      await measured();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ล้นแนวนอน');
+      await shot(name);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.selectOption('#lang', 'th');
+    assert.equal(await page.locator('h1').innerText(), 'แปลงที่ดิน');
+    assert.equal((await page.locator('.leaflet-control-attribution').innerText()).split('Esri').length, 2, 'เครดิตแผนที่ไม่ซ้ำ');
+    console.log('ผ่าน: 3 ภาษา');
 
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {

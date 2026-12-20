@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>แผนที่แปลงที่ดิน</title>
+<title data-i18n="pageTitle">แผนที่แปลงที่ดิน</title>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,38 +13,56 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<div id="map" aria-label="แผนที่"></div>
+<div id="map" aria-label="แผนที่" data-i18n-label="mapLabel"></div>
 
 <aside id="panel">
   <header>
-    <h1>แปลงที่ดิน</h1>
-    <button id="toggle" type="button" aria-controls="content" aria-expanded="true">ซ่อน</button>
+    <h1 data-i18n="heading">แปลงที่ดิน</h1>
+    <div class="head-actions">
+      <select id="lang" data-i18n-label="language" aria-label="ภาษา"><option value="th" lang="th">ไทย</option><option value="zh" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option></select>
+      <button id="toggle" type="button" aria-controls="content" aria-expanded="true">ซ่อน</button>
+    </div>
   </header>
-  <div id="total" aria-live="polite">กำลังโหลด…</div>
-  <label class="unified-switch"><input type="checkbox" id="unified" role="switch"> <span><b>มุมมองผืนรวม</b><small>Unified View · แสดงพื้นที่ที่เลือกเป็นสีเดียว</small></span></label>
+  <div id="total" aria-live="polite" data-i18n="loading">กำลังโหลด…</div>
+  <label class="unified-switch"><input type="checkbox" id="unified" role="switch"> <span><b data-i18n="unified">มุมมองผืนรวม</b><small data-i18n="unifiedHint">Unified View · แสดงพื้นที่ที่เลือกเป็นสีเดียว</small></span></label>
   <div id="content">
     <section>
-      <h2>มุมมองด่วน</h2>
+      <h2 data-i18n="presets">มุมมองด่วน</h2>
       <div id="presets"></div>
     </section>
     <section>
       <div class="section-head">
-        <h2>กลุ่มพื้นที่</h2>
-        <button id="settings-open" type="button" aria-haspopup="dialog" aria-label="ตั้งค่าการแสดงผล" title="ตั้งค่าการแสดงผล"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <h2 data-i18n="groups">กลุ่มพื้นที่</h2>
+        <button id="settings-open" type="button" aria-haspopup="dialog" aria-label="ตั้งค่าการแสดงผล" title="ตั้งค่าการแสดงผล" data-i18n-label="settings" data-i18n-title="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
       <div id="groups"></div>
-      <label class="row" id="access-row" hidden><input type="checkbox" id="access"> <span><b>ทางเชื่อมแปลงเล็ก <i class="access-key"></i></b><small></small></span></label>
-      <label class="row"><input type="checkbox" id="lines" checked> <span>เส้นรูปแปลง (ภาพจาก LandsMaps)</span></label>
+      <label class="row" id="access-row" hidden><input type="checkbox" id="access"> <span><b><span data-i18n="access">ทางเชื่อมแปลงเล็ก</span> <i class="access-key"></i></b><small></small></span></label>
+      <label class="row"><input type="checkbox" id="lines" checked> <span data-i18n="lines">เส้นรูปแปลง (ภาพจาก LandsMaps)</span></label>
+    </section>
+    <section id="measure-section">
+      <details id="measure">
+        <summary data-i18n="measure">ขนาดพื้นที่</summary>
+        <label class="row"><input type="checkbox" id="measure-all"> <span data-i18n="measure.all">แสดงทั้งหมด</span></label>
+        <div class="measure-items">
+          <label class="row"><input type="checkbox" id="measure-north" data-measure="north"> <span data-i18n="measure.north">ด้านทิศเหนือ</span></label>
+          <label class="row"><input type="checkbox" id="measure-south" data-measure="south"> <span data-i18n="measure.south">ด้านทิศใต้</span></label>
+          <label class="row"><input type="checkbox" id="measure-east" data-measure="east"> <span data-i18n="measure.east">ด้านทิศตะวันออก</span></label>
+          <label class="row"><input type="checkbox" id="measure-west" data-measure="west"> <span data-i18n="measure.west">ด้านทิศตะวันตก</span></label>
+          <label class="row"><input type="checkbox" id="measure-width" data-measure="width"> <span data-i18n="measure.width">ความกว้างสูงสุด</span></label>
+          <label class="row"><input type="checkbox" id="measure-length" data-measure="length"> <span data-i18n="measure.length">ความยาวสูงสุด</span></label>
+        </div>
+        <small data-i18n="measureNote">ค่าประมาณจากภาพเส้นแปลง ไม่ใช่ผลการรังวัด</small>
+      </details>
     </section>
     <section id="parcels">
-      <h2>รายการแปลง</h2>
+      <h2 data-i18n="parcels">รายการแปลง</h2>
       <ol id="legend"></ol>
     </section>
-    <p class="note">สีแปลงและแนวแบ่งเป็นการประมาณเพื่อประกอบการเสนอขายเบื้องต้น ไม่ใช่แนวเขตจากการรังวัดของกรมที่ดิน ใช้อ้างอิงทางกฎหมายไม่ได้</p>
-    <button id="help" type="button" class="link">ใช้งานไม่ได้? ดูสาเหตุที่เป็นไปได้</button>
+    <p class="note" data-i18n="disclaimer">สีแปลงและแนวแบ่งเป็นการประมาณเพื่อประกอบการเสนอขายเบื้องต้น ไม่ใช่แนวเขตจากการรังวัดของกรมที่ดิน ใช้อ้างอิงทางกฎหมายไม่ได้</p>
+    <button id="help" type="button" class="link" data-i18n="help">ใช้งานไม่ได้? ดูสาเหตุที่เป็นไปได้</button>
     <footer>
-      <button id="share" type="button">คัดลอกลิงก์มุมมองนี้</button>
-      <form method="post" action="/logout"><button type="submit">ออกจากระบบ</button></form>
+      <button id="share" type="button" data-i18n="share">คัดลอกลิงก์มุมมองนี้</button>
+      <form method="post" action="/logout"><button type="submit" data-i18n="logout">ออกจากระบบ</button></form>
     </footer>
   </div>
 </aside>
@@ -56,24 +74,26 @@
   <ul id="notice-all"></ul>
   <small id="notice-code"></small>
   <div class="actions">
-    <button type="button" id="notice-retry">โหลดหน้าใหม่</button>
-    <button type="button" id="notice-close">ปิด</button>
+    <button type="button" id="notice-retry" data-i18n="reload">โหลดหน้าใหม่</button>
+    <button type="button" id="notice-close" data-i18n="close">ปิด</button>
   </div>
 </dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
-  <h2 id="settings-title">ตั้งค่าการแสดงผล</h2>
-  <p><small>เลือกตัวเลือกที่ต้องการให้แสดง ตัวเลือกที่ซ่อนจะถูกยกเลิกการเลือก (จำค่าไว้ในเบราว์เซอร์นี้)</small></p>
+  <h2 id="settings-title" data-i18n="settings">ตั้งค่าการแสดงผล</h2>
+  <p><small data-i18n="settingsHint">เลือกตัวเลือกที่ต้องการให้แสดง ตัวเลือกที่ซ่อนจะถูกยกเลิกการเลือก (จำค่าไว้ในเบราว์เซอร์นี้)</small></p>
   <ul id="settings-list"></ul>
   <div class="actions">
-    <button type="button" id="settings-all">แสดงทั้งหมด</button>
-    <button type="button" id="settings-reset">คืนค่าเริ่มต้น</button>
+    <button type="button" id="settings-all" data-i18n="showAll">แสดงทั้งหมด</button>
+    <button type="button" id="settings-reset" data-i18n="reset">คืนค่าเริ่มต้น</button>
   </div>
-  <div class="actions"><button type="button" id="settings-close">ปิด</button></div>
+  <div class="actions"><button type="button" id="settings-close" data-i18n="close">ปิด</button></div>
 </dialog>
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/notice.js"></script>
+<script src="/i18n.js"></script>
+<script src="/measure.js"></script>
 <script src="/unify.js"></script>
 <script src="/area.js"></script>
 <script src="/view.js"></script>
