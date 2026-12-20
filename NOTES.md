@@ -10,11 +10,13 @@
 - ปุ่ม "เผยแพร่" เขียน KV ของเว็บ public จริง (ชุดก่อนหน้าเก็บใน `data-previous` หรืออัปใหม่ด้วย `npm run data:upload:public`)
 - เว็บ public จะแสดงราคา สถานะ และมุมมองด่วนที่สร้างเอง ก็ต่อเมื่อ deploy public ด้วยโค้ดใหม่ (ผู้ใช้ยังไม่ได้สั่ง)
 
-## ขั้นต่อไป
+## ขั้นต่อไป (ผู้ใช้สั่งพักงานหลังจบ Phase 3)
 
-1. ผู้ใช้ลอง Phase 1-3 บนเว็บ internal
-2. Phase 4 (branch ใหม่จาก `phase-3-prices`) แล้ว Phase 5, 6
-3. ถ้ามีปัญหา: `git switch main` แล้ว `npm run deploy:internal` (ไม่มี migration ของ Durable Object)
+1. ก่อนทำต่อ: ถามผลการลอง Phase 1-3 บนเว็บ internal และเช็ก `git log main` ว่ามีงานใหม่ไหม ถ้ามีให้ merge เข้า `phase-3-prices` ก่อน (ฟีเจอร์ของ `main` ต้องใช้ได้ครบ ถ้าชนกันให้แก้ฝั่ง Phase)
+2. Phase 4: แตก branch จาก `phase-3-prices` (แล้วตามด้วย Phase 5, 6)
+3. ถ้าเว็บ internal มีปัญหา: `git switch main` แล้ว `npm run deploy:internal`
+
+ยังไม่ได้ตัดสินใจ: deploy เว็บ public ด้วยโค้ดใหม่ (จำเป็นถ้าจะให้ public แสดงราคา สถานะ และมุมมองด่วนเอง), การรวมเข้า `main` และ push, การแบ่งสีบนแผนที่ตามเนื้อที่ที่ขายบางส่วน
 
 ## แผน (แยก branch ต่อ Phase)
 
