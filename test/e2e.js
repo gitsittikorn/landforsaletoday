@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { chromium } = require('playwright');
 const testTools = require('./e2e-tools');
 const testMove = require('./e2e-move');
+const testResize = require('./e2e-resize');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8799;
@@ -350,6 +351,8 @@ async function main() {
 
     await testTools({ page, ready, shot });
     await testMove({ page, ready, shot });
+    await testResize({ page, ready, shot });
+    assert.equal(await page.getAttribute('html', 'translate'), 'no');
 
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {

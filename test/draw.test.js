@@ -42,6 +42,13 @@ test('คำแปลเติมเฉพาะช่องว่าง แล�
   assert.deepEqual(D.missing(text({ text: { th: '', zh: '', en: 'x' } })), []);
 });
 
+test('ขนาดกล่องข้อความ: เก็บเมื่อกำหนดเอง และจำกัดช่วง', () => {
+  const [box] = D.parse(D.serialize(true, [text({ w: 5, h: 9999 })])).items;
+  assert.deepEqual([box.w, box.h], [40, 600]);
+  const [auto] = D.parse(D.serialize(true, [text()])).items;
+  assert.ok(!('w' in auto) && !('h' in auto));
+});
+
 test('LocalStorage: อ่านกลับได้ และข้อมูลเสียไม่ทำให้พัง', () => {
   const items = [{ id: 'l', type: 'line', points: [[8, 98], [8.1, 98]] }, text()];
   assert.deepEqual(D.parse(D.serialize(false, items)), { visible: false, items });

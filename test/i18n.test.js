@@ -26,6 +26,17 @@ test('ข้อความในหน้าเว็บและชื่อ�
   for (const preset of PRESETS) assert.equal(I18n.t('th', 'preset.' + preset.id), preset.name);
 });
 
+test('หน่วยเนื้อที่มาจาก area.js ที่เดียว และเบราว์เซอร์ไม่แปลหน้าเว็บทับ', () => {
+  for (const name of ['app.js', 'tools.js', 'move.js', 'draw.js', 'i18n.js', 'index.html']) {
+    const code = read(name).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    assert.doesNotMatch(code, /ตารางวา|ตร\.ม|平方哇|平方米|Sq\. Wa/, name);
+  }
+  for (const name of ['index.html', 'login.html']) {
+    assert.match(read(name), /<html[^>]*translate="no"/, name);
+    assert.match(read(name), /name="google" content="notranslate"/, name);
+  }
+});
+
 test('หน่วยเนื้อที่ตามภาษา ค่าเริ่มต้นเป็นไทย', () => {
   assert.equal(formatArea(81881), '20 ไร่ 1 งาน 88.1 ตารางวา');
   assert.equal(formatArea(4000 + 1000 + 5, 'en'), '1 Rai 1 Ngan 0.5 Sq. Wa');

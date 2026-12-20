@@ -114,6 +114,10 @@
     save: ['บันทึก', '保存', 'Save'],
     storageFailed: ['เบราว์เซอร์ไม่ให้บันทึก รายการจะหายเมื่อปิดหน้า', '浏览器无法保存，关闭页面后内容将丢失', 'This browser cannot save; items are lost when the page closes'],
     resetLayout: ['คืนค่าตำแหน่งเริ่มต้น', '恢复默认位置', 'Reset label positions'],
+    textSizing: ['ขนาดกล่อง', '文本框尺寸', 'Box size'],
+    sizeAuto: ['ปรับตามข้อความ (Auto)', '随文字自动调整', 'Auto (fit the text)'],
+    sizeManual: ['กำหนดเอง (Manual)', '手动设置', 'Manual'],
+    'hint.resize': ['ลากกล่องเพื่อย้าย ลากจุดเพื่อปรับขนาด', '拖动文本框移动，拖动控制点缩放', 'Drag the box to move, a handle to resize'],
     helpTitle: ['ใช้งานไม่ได้ เกิดจากอะไรได้บ้าง', '无法使用的可能原因', 'Why it might not be working'],
     code: ['รหัส: {0}', '代码：{0}', 'Code: {0}'],
   };

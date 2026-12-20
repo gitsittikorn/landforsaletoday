@@ -162,15 +162,78 @@ window.LandTools = {
       });
     }
 
+    const boxes = new Map(); // id -> กล่องที่แสดงอยู่
+    const HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
+
+    function sizeBox(box, w, h) {
+      box.classList.toggle('manual', w !== undefined);
+      box.style.width = w === undefined ? '' : w + 'px';
+      // สูงอย่างน้อยเท่าที่กำหนด ข้อความยาวกว่านั้นกล่องขยายเอง จึงไม่ล้น
+      box.style.minHeight = h === undefined ? '' : h + 'px';
+    }
+
+    /** จุดปรับขนาด 8 จุด: ด้านตรงข้ามกับจุดที่ลากอยู่กับที่ */
+    function resizeHandles(item, box, marker) {
+      for (const [name, [dx, dy]] of Object.entries(HANDLES)) {
+        const grip = document.createElement('i');
+        grip.className = 'resize ' + name;
+        for (const type of ['click', 'dblclick', 'mousedown', 'touchstart']) grip.addEventListener(type, (e) => e.stopPropagation());
+        grip.addEventListener('pointerdown', (down) => {
+          if (down.button > 0) return;
+          down.preventDefault();
+          down.stopPropagation();
+          map.dragging.disable();
+          marker.dragging.disable();
+          const center = map.latLngToContainerPoint(marker.getLatLng());
+          const start = { w: box.offsetWidth, h: box.offsetHeight };
+          let w = item.w, h = item.h, moved = false;
+          const move = (e) => {
+            if (e.pointerId !== down.pointerId) return;
+            moved = true;
+            if (dx) w = LandDraw.boxSize('w', start.w + dx * (e.clientX - down.clientX));
+            if (dy) h = LandDraw.boxSize('h', start.h + dy * (e.clientY - down.clientY));
+            sizeBox(box, w, h);
+            // ลากด้านข้าง: ขอบบนอยู่กับที่ ข้อความที่ตัดบรรทัดใหม่จึงยืดลงล่าง
+            marker.setLatLng(map.containerPointToLatLng([
+              center.x + (dx * (box.offsetWidth - start.w)) / 2,
+              center.y + ((dy || 1) * (box.offsetHeight - start.h)) / 2,
+            ]));
+          };
+          const up = (e) => {
+            if (e.pointerId !== down.pointerId) return;
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            document.removeEventListener('pointercancel', up);
+            map.dragging.enable();
+            marker.dragging.enable();
+            // การปล่อยหลังลากไม่นับเป็นคลิก (ไม่ให้เปิดหน้าต่างแก้ข้อความ)
+            const swallow = (click) => click.stopPropagation();
+            window.addEventListener('click', swallow, true);
+            setTimeout(() => window.removeEventListener('click', swallow, true), 50);
+            if (!moved) return;
+            const { lat, lng } = marker.getLatLng();
+            // ความสูงที่บันทึกคือความสูงจริง ไม่เล็กกว่าเนื้อความ
+            replace({ ...item, at: [lat, lng], ...(w !== undefined && { w }), ...(h !== undefined && { h: LandDraw.boxSize('h', box.offsetHeight) }) });
+          };
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', up);
+          document.addEventListener('pointercancel', up);
+        });
+        box.append(grip);
+      }
+    }
+
     function drawText(item) {
       const box = document.createElement('div');
       box.textContent = LandDraw.textFor(item, lang());
       box.lang = lang() === 'zh' ? 'zh-CN' : lang();
       const rgb = [1, 3, 5].map((i) => parseInt(item.bg.slice(i, i + 2), 16));
       Object.assign(box.style, { fontSize: item.size + 'px', color: item.color, background: `rgba(${rgb}, ${item.opacity})` });
-      const editing = mode === 'select';
+      sizeBox(box, item.w, item.h);
+      boxes.set(item.id, box);
+      const movable = mode === 'select';
       const marker = L.marker(item.at, {
-        pane: 'toolText', draggable: editing, interactive: editing, keyboard: false, bubblingMouseEvents: false,
+        pane: 'toolText', draggable: movable, interactive: movable, keyboard: false, bubblingMouseEvents: false,
         icon: L.divIcon({ className: 'tool-text' + (selected === item.id ? ' selected' : ''), iconSize: [0, 0], html: box }),
       }).addTo(layer);
       marker.on('click', () => (selected === item.id ? openEditor(item) : select(item.id)));
@@ -179,10 +242,12 @@ window.LandTools = {
         selected = item.id;
         replace({ ...item, at: [lat, lng] });
       });
+      if (movable && selected === item.id) resizeHandles(item, box, marker);
     }
 
     function render() {
       layer.clearLayers();
+      boxes.clear();
       if (selected && !find(selected)) selected = null;
       const current = selected && find(selected);
       if (!current || current.type === 'text' || vertex >= (current.points?.length ?? 0)) vertex = null;
@@ -224,7 +289,7 @@ window.LandTools = {
 
       $('tools-bar').hidden = mode === 'none';
       if (mode === 'none') return;
-      const hint = mode === 'select' && current && current.type !== 'text' ? 'hint.vertex' : 'hint.' + mode;
+      const hint = mode === 'select' && current ? (current.type === 'text' ? 'hint.resize' : 'hint.vertex') : 'hint.' + mode;
       $('tools-hint').textContent = t(hint);
       $('draw-finish').hidden = mode !== 'polyline' || draft.length < 2;
       $('draw-undo-point').hidden = !draft.length;
@@ -361,6 +426,7 @@ window.LandTools = {
       $('text-color').value = style.color;
       $('text-bg').value = style.bg;
       $('text-opacity').value = Math.round(style.opacity * 100);
+      $('text-sizing').value = item && (item.w !== undefined || item.h !== undefined) ? 'manual' : 'auto';
       $('text-error').textContent = '';
       $('text-editor').showModal();
       field(lang()).focus();
@@ -403,6 +469,12 @@ window.LandTools = {
         size: Math.min(48, Math.max(10, Number($('text-size').value) || LandDraw.DEFAULT_STYLE.size)),
         color: $('text-color').value, bg: $('text-bg').value, opacity: Number($('text-opacity').value) / 100,
       };
+      if ($('text-sizing').value === 'manual') {
+        // คงขนาดที่กำหนดไว้ หรือเริ่มจากขนาดที่เห็นอยู่ แล้วลากปรับต่อได้
+        const shownBox = item && boxes.get(item.id);
+        next.w = item?.w ?? LandDraw.boxSize('w', shownBox?.offsetWidth ?? 200);
+        next.h = item?.h ?? LandDraw.boxSize('h', shownBox?.offsetHeight ?? 60);
+      }
       $('text-editor').close();
       if (mode !== 'select') setMode('select');
       selected = next.id;

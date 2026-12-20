@@ -21,6 +21,10 @@
   const isColor = (c) => /^#[0-9a-f]{6}$/i.test(c);
   const clamp = (v, low, high, fallback) => (Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : fallback);
 
+  // ขนาดกล่องข้อความเป็นพิกเซลบนจอ (ไม่กำหนด = ปรับตามข้อความ)
+  const BOX = { w: [40, 800], h: [24, 600] };
+  const boxSize = (axis, value) => Math.round(Math.min(BOX[axis][1], Math.max(BOX[axis][0], value)));
+
   /** ตรวจรายการจาก LocalStorage คืน null เมื่อเสียจนใช้ไม่ได้ */
   function cleanItem(item) {
     if (!item || typeof item.id !== 'string') return null;
@@ -39,6 +43,8 @@
       color: isColor(item.color) ? item.color : DEFAULT_STYLE.color,
       bg: isColor(item.bg) ? item.bg : DEFAULT_STYLE.bg,
       opacity: clamp(item.opacity, 0, 1, DEFAULT_STYLE.opacity),
+      ...(Number.isFinite(item.w) && { w: boxSize('w', item.w) }),
+      ...(Number.isFinite(item.h) && { h: boxSize('h', item.h) }),
     };
   }
 
@@ -101,7 +107,7 @@
     };
   }
 
-  const api = { LANGS, DEFAULT_STYLE, distance, segments, total, formatMeters, parse, serialize, textFor, missing, withTranslation, createHistory };
+  const api = { LANGS, DEFAULT_STYLE, boxSize, distance, segments, total, formatMeters, parse, serialize, textFor, missing, withTranslation, createHistory };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandDraw = api;
 })(this);

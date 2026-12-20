@@ -106,6 +106,18 @@ footer > * { flex: 1; margin: 0; }
 .tool-label.total span { transform: translate(-50%, 8px); background: #ffd54f; color: #111; font-weight: 700; }
 .tool-text div { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: min(260px, 70vw); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; border-radius: 6px; padding: 3px 8px; text-align: center; }
 .tool-text.selected div { outline: 2px dashed #ffd54f; outline-offset: 2px; }
+.tool-text div.manual { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; max-width: 92vw; }
+/* จุดปรับขนาด: พื้นที่แตะกว้างกว่าจุดที่เห็น และยื่นออกนอกกล่อง ให้ลากย้ายกล่องได้ตามเดิม */
+.resize { position: absolute; width: 20px; height: 20px; touch-action: none; }
+.resize::after { content: ''; position: absolute; inset: 5px; background: #fff; border: 2px solid #111; border-radius: 2px; }
+.resize.n, .resize.s { left: calc(50% - 10px); cursor: ns-resize; }
+.resize.e, .resize.w { top: calc(50% - 10px); cursor: ew-resize; }
+.resize.n, .resize.nw, .resize.ne { top: -15px; }
+.resize.s, .resize.sw, .resize.se { bottom: -15px; }
+.resize.w, .resize.nw, .resize.sw { left: -15px; }
+.resize.e, .resize.ne, .resize.se { right: -15px; }
+.resize.nw, .resize.se { cursor: nwse-resize; }
+.resize.ne, .resize.sw { cursor: nesw-resize; }
 .tool-handle span { display: block; width: 14px; height: 14px; margin: 5px; border-radius: 50%; background: #fff; border: 3px solid #111; box-shadow: 0 0 3px #0008; }
 .tool-handle.active span { background: #ffd54f; }
 .tool-handle.middle span { width: 8px; height: 8px; margin: 8px; border-width: 2px; opacity: .8; }
@@ -117,7 +129,7 @@ footer > * { flex: 1; margin: 0; }
 #text-editor textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
 #text-editor .link { padding: 6px 0; display: block; }
 .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-.style-grid input { display: block; width: 100%; height: 32px; font: inherit; }
+.style-grid input, .style-grid select { display: block; width: 100%; height: 32px; font: inherit; }
 #text-error:empty { display: none; }
 #text-error { color: #a12d2d; font-size: 13px; }
 #text-save { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff; }
