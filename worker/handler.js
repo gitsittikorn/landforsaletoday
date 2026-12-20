@@ -1,4 +1,5 @@
 // ทุกคำขอผ่านที่นี่ก่อน (run_worker_first) ไฟล์และข้อมูลจะออกไปเมื่อมี session เท่านั้น
+import LandArea from '../web/area.js';
 import { SESSION_SECONDS } from './store.js';
 import { MAX_TEXT, translate } from './translate.js';
 
@@ -136,7 +137,7 @@ async function translateRoute(request, env, store, token) {
   if (Number(request.headers.get('Content-Length') || 0) > 8192) return json(413, { error: 'too-long' });
   const body = await request.json().catch(() => null);
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
-  if (!text || text.length > MAX_TEXT) return json(400, { error: 'bad-text' });
+  if (!text || LandArea.stripSquare(text).length > MAX_TEXT) return json(400, { error: 'bad-text' });
   try {
     return json(200, await translate(env, text));
   } catch (error) {

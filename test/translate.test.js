@@ -23,10 +23,10 @@ test('แปลได้เมื่อ Login แล้ว และส่งเ
 test('หน่วยที่ดินใช้คำตามพจนานุกรม และไม่แตะ "ไร่" "งาน" ที่ไม่ใช่หน่วย', async () => {
   const [, { translate }] = await load();
   const calls = [];
-  const env = ai({ zh: '面积 2 [[RAI]] 1[[NGAN]] 50 [[SQWA]]（[[SQM]]）', en: 'Area 2 [[RAI]] 1[[NGAN]], 50 [[SQWA]] ([[SQM]])' }, calls);
+  const env = ai({ zh: '面积 [[A0]]（[[SQM]]）', en: 'Area [[A0]] ([[SQM]])' }, calls);
   assert.deepEqual(await translate(env, 'ที่ดิน 2 ไร่ 1งาน 50 ตร.ว. (ตารางเมตร)'),
-    { zh: '面积 2 莱 1颜 50 平方哇（平方米）', en: 'Area 2 Rai 1 Ngan, 50 Sq. Wa (m²)' });
-  assert.equal(calls[0].messages[1].content, 'ที่ดิน 2 [[RAI]] 1[[NGAN]] 50 [[SQWA]] ([[SQM]])');
+    { zh: '面积 2 莱 1 颜 50 平方哇（平方米）', en: 'Area 2 Rai 1 Ngan 50 Sq. Wa (m²)' });
+  assert.equal(calls[0].messages[1].content, 'ที่ดิน [[A0]] ([[SQM]])');
 
   calls.length = 0;
   await translate(ai({ zh: 'a', en: 'b' }, calls), 'โรงงานใกล้ไร่ข้าวโพด');
@@ -36,6 +36,19 @@ test('หน่วยที่ดินใช้คำตามพจนาน�
   calls.length = 0;
   assert.deepEqual(await translate(ai({ zh: 'a', en: 'b' }, calls), 'ไร่ละ 2 ล้าน'), { zh: 'a', en: 'b' });
   assert.deepEqual(calls.map((c) => c.messages[1].content), ['[[RAI]]ละ 2 ล้าน', 'ไร่ละ 2 ล้าน']);
+});
+
+test('เนื้อที่ในคำแปลคำนวณด้วยโค้ด แม้โมเดลทำโทเคนหายหรือคิดเลขผิด', async () => {
+  const [, { translate }] = await load();
+  const th = 'แปลง A 12 ไร่ 3 งาน 22.4 ตารางวา (20,489.6 ตร.ม.) แปลง B 2 งาน (800 ตร.ม.)';
+  const calls = [];
+  assert.deepEqual(await translate(ai({ zh: 'A [[A0]] B [[A1]]', en: 'A [[A0]], B [[A1]].' }, calls), th), {
+    zh: 'A 12 莱 3 颜 22.4 平方哇（20,489.6 平方米） B 2 颜（800 平方米）',
+    en: 'A 12 Rai 3 Ngan 22.4 Sq. Wa (20,489.6 m²), B 2 Ngan (800 m²).',
+  });
+  assert.equal(calls[0].messages[1].content, 'แปลง A [[A0]] แปลง B [[A1]]');
+  assert.deepEqual(await translate(ai({ zh: '2 颜（999 平方米）', en: '2 Ngan' }), '2 งาน (800 ตร.ม.)'),
+    { zh: '2 颜（800 平方米）', en: '2 Ngan (800 m²)' });
 });
 
 test('ปฏิเสธคำขอที่ไม่ Login ต่างเว็บ ข้อความผิด หรือโมเดลตอบใช้ไม่ได้', async () => {

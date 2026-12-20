@@ -1,4 +1,6 @@
 // แปลข้อความบนแผนที่จากไทยเป็นจีนตัวย่อและอังกฤษด้วย Workers AI (ไม่มี API key ในหน้าเว็บ)
+import LandArea from '../web/area.js';
+
 export const MAX_TEXT = 500;
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PROMPT =
@@ -20,8 +22,8 @@ export const GLOSSARY = [
 const protect = (text) => GLOSSARY.reduce((s, u) => s.replace(u.thai, u.token), text);
 const count = (s, token) => s.split(token).length - 1;
 /** เติมหน่วยแทนโทเคน ภาษาอังกฤษเว้นวรรคไม่ให้ติดกับตัวเลขหรือคำ */
-function restore(s, lang) {
-  return GLOSSARY.reduce((out, u) => out.split(u.token).join(lang === 'en' ? ` ${u.en} ` : u[lang]), s)
+function restore(s, lang, units) {
+  return units.reduce((out, u) => out.split(u.token).join(lang === 'en' ? ` ${u.en} ` : u[lang]), s)
     .replace(/[^\S\n]{2,}/g, ' ').replace(/ (?=[,.;:!?)\n]|$)/g, '').replace(/(^|[(\n]) /g, '$1');
 }
 
@@ -44,11 +46,22 @@ async function ask(env, text) {
 }
 
 export async function translate(env, text) {
-  const source = protect(text);
+  // กันเนื้อที่ทั้งก้อนไว้ก่อน ตัวเลขและตารางเมตรจึงมาจากโค้ดเท่านั้น
+  const areas = LandArea.findAreas(text);
+  const masked = areas.reduceRight((out, a, i) => out.slice(0, a.start) + `[[A${i}]]` + out.slice(a.end), text);
+  const source = protect(masked);
+  const units = [
+    ...GLOSSARY,
+    ...areas.map((a, i) => ({ token: `[[A${i}]]`, zh: LandArea.renderArea(a, 'zh'), en: LandArea.renderArea(a, 'en') })),
+  ];
   const result = await ask(env, source);
   if (source === text) return result;
-  const kept = GLOSSARY.every((u) => ['zh', 'en'].every((l) => count(result[l], u.token) === count(source, u.token)));
+  const kept = units.every((u) => ['zh', 'en'].every((l) => count(result[l], u.token) === count(source, u.token)));
   // โมเดลทำโทเคนหาย: แปลจากข้อความเดิมโดยอาศัยพจนานุกรมในคำสั่ง
-  if (!kept) return ask(env, text);
-  return { zh: restore(result.zh, 'zh'), en: restore(result.en, 'en') };
+  if (!kept) {
+    const plain = await ask(env, text);
+    if (!areas.some((a) => a.square)) return plain;
+    return { zh: LandArea.annotate(plain.zh, 'zh'), en: LandArea.annotate(plain.en, 'en') };
+  }
+  return { zh: restore(result.zh, 'zh', units), en: restore(result.en, 'en', units) };
 }

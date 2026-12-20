@@ -1,7 +1,7 @@
 // เครื่องมือบนแผนที่: วัดระยะ กล่องข้อความ Undo/Redo บันทึกใน LocalStorage
 // ใช้ชั้นแผนที่ (pane) ของตัวเอง ไม่แตะข้อมูลแปลงที่ดิน
 'use strict';
-/* global L, LandDraw, LandMove */
+/* global L, LandArea, LandDraw, LandMove */
 window.LandTools = {
   init({ map, t, lang, move }) {
     const $ = (id) => document.getElementById(id);
@@ -456,8 +456,11 @@ window.LandTools = {
     }
 
     $('text-translate').addEventListener('click', async () => {
-      const source = field('th').value.trim();
-      if (!source) return;
+      const typed = field('th').value.trim();
+      if (!typed) return;
+      // เติมตารางเมตรในต้นฉบับก่อน แสดงได้ทันทีแม้แปลไม่สำเร็จ
+      const source = LandArea.annotate(typed);
+      if (source !== typed) field('th').value = source;
       const session = editing;
       session.busy = true;
       $('text-error').textContent = '';

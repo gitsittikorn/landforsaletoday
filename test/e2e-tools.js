@@ -154,6 +154,12 @@ module.exports = async function testTools({ page, ready, shot }) {
   await page.click('#text-translate');
   await page.waitForFunction(() => document.querySelector('#text-en').value === 'EN:ขายแล้ว');
   assert.equal(await stale.isVisible(), false);
+  await page.fill('#text-th', 'ขาย 12ไร่3งาน22.4ตารางวา');
+  await page.click('#text-translate');
+  const annotated = 'ขาย 12ไร่3งาน22.4ตารางวา (20,489.6 ตร.ม.)';
+  await page.waitForFunction((v) => document.querySelector('#text-en').value === 'EN:' + v, annotated);
+  assert.equal(await page.inputValue('#text-th'), annotated);
+  assert.equal(await stale.isVisible(), false);
   fail = true;
   await page.click('#text-translate');
   await page.waitForFunction(() => document.querySelector('#text-error').textContent);
