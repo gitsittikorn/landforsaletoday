@@ -76,6 +76,51 @@ footer > * { flex: 1; margin: 0; }
 #settings-list label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .user-hidden { display: none !important; }
 
+#tools { position: fixed; z-index: 1001; top: 92px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#tools[hidden], #tools [hidden] { display: none !important; }
+#tools button { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 5px #0006; }
+#tools-toggle, #tools-grid button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; }
+#tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#tools-grid { display: grid; grid-template-columns: repeat(2, 38px); gap: 4px; }
+#tools button[aria-pressed="true"], #tools-toggle[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#tools button:disabled { opacity: .45; cursor: default; }
+#tools-bar, #tools-status { margin: 0; width: 190px; background: rgba(251, 250, 247, .97); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 12px; box-shadow: 0 4px 14px #0005; }
+#tools-bar p { margin: 0; }
+#tools-bar .actions { flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#tools-bar .actions:not(:has(button:not([hidden]))) { display: none; }
+#tools-bar .actions button { padding: 5px 8px; font-size: 12px; box-shadow: none; flex: 1 1 auto; }
+
+/* จอแคบหรือเตี้ย: เรียงเครื่องมือ 5 คอลัมน์ ให้จบก่อนถึงแผงด้านล่าง */
+@media (max-width: 700px), (max-height: 560px) {
+  #tools { top: 84px; gap: 4px; }
+  #tools-grid { grid-template-columns: repeat(5, 38px); }
+  #tools-bar, #tools-status { width: 206px; padding: 6px; }
+}
+
+/* ระหว่างวาด คลิกต้องทะลุหมุดแปลงและรายการเดิมลงไปที่แผนที่ */
+.drawing { cursor: crosshair !important; }
+.drawing .leaflet-interactive { pointer-events: none !important; cursor: crosshair; }
+.tool-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: #111d; color: #fff; border-radius: 6px; padding: 0 6px; font-size: 12px; line-height: 18px; pointer-events: none; }
+.tool-label.segment span { transform: translate(-50%, -135%); }
+.tool-label.total span { transform: translate(-50%, 8px); background: #ffd54f; color: #111; font-weight: 700; }
+.tool-text div { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: min(260px, 70vw); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; border-radius: 6px; padding: 3px 8px; text-align: center; }
+.tool-text.selected div { outline: 2px dashed #ffd54f; outline-offset: 2px; }
+.tool-handle span { display: block; width: 14px; height: 14px; margin: 5px; border-radius: 50%; background: #fff; border: 3px solid #111; box-shadow: 0 0 3px #0008; }
+.tool-handle.active span { background: #ffd54f; }
+.tool-handle.middle span { width: 8px; height: 8px; margin: 8px; border-width: 2px; opacity: .8; }
+
+#text-editor { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 18px 20px; width: min(420px, calc(100vw - 24px)); max-height: 90vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
+#text-editor::backdrop { background: #0a1a12aa; }
+#text-editor h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
+#text-editor label { display: block; font-size: 12px; margin-bottom: 8px; }
+#text-editor textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+#text-editor .link { padding: 6px 0; display: block; }
+.style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.style-grid input { display: block; width: 100%; height: 32px; font: inherit; }
+#text-error:empty { display: none; }
+#text-error { color: #a12d2d; font-size: 13px; }
+#text-save { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff; }
+
 .head-actions { display: flex; gap: 6px; align-items: center; }
 #lang { font: inherit; font-size: 12px; color: inherit; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 1px 6px; cursor: pointer; }
 #measure summary { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); cursor: pointer; padding: 4px 0; }

@@ -1,0 +1,449 @@
+// เครื่องมือบนแผนที่: วัดระยะ กล่องข้อความ Undo/Redo บันทึกใน LocalStorage
+// ใช้ชั้นแผนที่ (pane) ของตัวเอง ไม่แตะข้อมูลแปลงที่ดิน
+'use strict';
+/* global L, LandDraw */
+window.LandTools = {
+  init({ map, t, lang }) {
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = 'landmap.drawings';
+    const CACHE_KEY = 'landmap.translations';
+    const DRAW_MODES = ['line', 'polyline', 'text'];
+    const COLOR = '#ffd54f';
+    const SNAP = 10; // คลิกใกล้จุดสุดท้ายไม่เกินกี่พิกเซลถือว่าจบเส้น
+
+    let stored = null;
+    try {
+      stored = localStorage.getItem(STORAGE_KEY);
+    } catch {} // อ่านไม่ได้: เริ่มจากว่าง
+    const saved = LandDraw.parse(stored);
+    const history = LandDraw.createHistory(saved.items);
+    let visible = saved.visible;
+    let mode = 'none';
+    let draft = []; // จุดของเส้นที่กำลังวาด
+    let selected = null;
+    let vertex = null; // จุดที่เลือกของเส้นที่เลือกอยู่
+
+    for (const [name, z] of [['tools', 620], ['toolText', 630], ['toolHandles', 640]]) map.createPane(name).style.zIndex = z;
+    map.getPane('tools').style.pointerEvents = 'none';
+    const layer = L.layerGroup().addTo(map);
+
+    let statusTimer = 0;
+    function status(key) {
+      clearTimeout(statusTimer);
+      $('tools-status').hidden = !key;
+      $('tools-status').textContent = key ? t(key) : '';
+      $('tools-status').dataset.kind = key || '';
+      if (key && key !== 'translating') statusTimer = setTimeout(() => status(''), 6000);
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, LandDraw.serialize(visible, history.items()));
+      } catch {
+        status('storageFailed');
+      }
+    }
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const find = (id) => history.items().find((item) => item.id === id);
+    const commit = (items) => {
+      history.commit(items);
+      save();
+      render();
+    };
+    const replace = (item) => commit(history.items().map((other) => (other.id === item.id ? item : other)));
+    const add = (item) => {
+      selected = item.id;
+      vertex = null;
+      commit([...history.items(), item]);
+    };
+
+    // ----- วาดรายการ -----
+    const label = (kind) =>
+      L.marker([0, 0], { pane: 'toolHandles', interactive: false, keyboard: false, icon: L.divIcon({ className: 'tool-label ' + kind, iconSize: [0, 0], html: '<span></span>' }) });
+    const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+    /** เส้นพร้อมตัวเลขระยะ คืนฟังก์ชันปรับตำแหน่ง (ใช้ระหว่างลากจุดโดยไม่สร้างชั้นใหม่) */
+    function drawLine(item, group) {
+      const options = { pane: 'tools', interactive: false };
+      const casing = L.polyline([], { ...options, color: '#111', weight: 6, className: 'tool-casing' }).addTo(group);
+      const line = L.polyline([], { ...options, color: COLOR, weight: 3, className: 'tool-line', dashArray: item.draft ? '6 6' : null }).addTo(group);
+      const parts = [casing, line];
+      if (mode === 'select' && !item.draft) {
+        // เส้นโปร่งใสหนา ให้แตะเลือกได้ง่ายบนมือถือ
+        const hit = L.polyline([], { pane: 'toolHandles', weight: 18, opacity: 0, className: 'tool-hit', bubblingMouseEvents: false }).addTo(group);
+        hit.on('click', () => select(item.id));
+        parts.push(hit);
+      }
+      const labels = [];
+      const total = label('total');
+      return function update(points) {
+        for (const part of parts) part.setLatLngs(points);
+        const lengths = LandDraw.segments(points);
+        while (labels.length < lengths.length) labels.push(label('segment').addTo(group));
+        labels.forEach((marker, i) => {
+          if (i >= lengths.length) return marker.remove();
+          marker.setLatLng(middle(points[i], points[i + 1]));
+          const span = marker.getElement()?.firstChild;
+          if (span) span.textContent = t('distance', LandDraw.formatMeters(lengths[i]));
+        });
+        if (item.type === 'polyline' && lengths.length) {
+          total.setLatLng(points[points.length - 1]).addTo(group);
+          const span = total.getElement()?.firstChild;
+          if (span) span.textContent = t('distanceTotal', LandDraw.formatMeters(LandDraw.total(points)));
+        }
+      };
+    }
+
+    function handle(at, className, onClick) {
+      const marker = L.marker(at, {
+        pane: 'toolHandles', draggable: true, keyboard: false, bubblingMouseEvents: false,
+        icon: L.divIcon({ className: 'tool-handle ' + className, iconSize: [24, 24], html: '<span></span>' }),
+      });
+      if (onClick) marker.on('click', onClick);
+      return marker;
+    }
+
+    /** จุดสำหรับลากของเส้นที่เลือก: ปลายและจุดหัก รวมจุดกลางช่วงสำหรับเพิ่มจุด (เฉพาะหลายมุม) */
+    function drawHandles(item, update) {
+      const points = item.points.map((p) => [...p]);
+      const attach = (marker, start, index) => {
+        let at;
+        marker.on('dragstart', () => {
+          at = start();
+        });
+        marker.on('drag', () => {
+          const { lat, lng } = marker.getLatLng();
+          points[at] = [lat, lng];
+          update(points);
+        });
+        marker.on('dragend', () => {
+          vertex = index ?? at;
+          replace({ ...item, points });
+        });
+        marker.addTo(layer);
+      };
+      points.forEach((point, i) => {
+        const marker = handle(point, i === vertex ? 'vertex active' : 'vertex', () => {
+          vertex = i;
+          render();
+        });
+        attach(marker, () => i, i);
+      });
+      if (item.type !== 'polyline') return;
+      item.points.slice(1).forEach((point, i) => {
+        attach(handle(middle(item.points[i], point), 'middle'), () => {
+          points.splice(i + 1, 0, middle(points[i], points[i + 1]));
+          return i + 1;
+        });
+      });
+    }
+
+    function drawText(item) {
+      const box = document.createElement('div');
+      box.textContent = LandDraw.textFor(item, lang());
+      box.lang = lang() === 'zh' ? 'zh-CN' : lang();
+      const rgb = [1, 3, 5].map((i) => parseInt(item.bg.slice(i, i + 2), 16));
+      Object.assign(box.style, { fontSize: item.size + 'px', color: item.color, background: `rgba(${rgb}, ${item.opacity})` });
+      const editing = mode === 'select';
+      const marker = L.marker(item.at, {
+        pane: 'toolText', draggable: editing, interactive: editing, keyboard: false, bubblingMouseEvents: false,
+        icon: L.divIcon({ className: 'tool-text' + (selected === item.id ? ' selected' : ''), iconSize: [0, 0], html: box }),
+      }).addTo(layer);
+      marker.on('click', () => (selected === item.id ? openEditor(item) : select(item.id)));
+      marker.on('dragend', () => {
+        const { lat, lng } = marker.getLatLng();
+        selected = item.id;
+        replace({ ...item, at: [lat, lng] });
+      });
+    }
+
+    function render() {
+      layer.clearLayers();
+      if (selected && !find(selected)) selected = null;
+      const current = selected && find(selected);
+      if (!current || current.type === 'text' || vertex >= (current.points?.length ?? 0)) vertex = null;
+      if (visible) {
+        for (const item of history.items()) {
+          if (item.type === 'text') {
+            drawText(item);
+            continue;
+          }
+          const update = drawLine(item, layer);
+          update(item.points);
+          if (mode === 'select' && item.id === selected) drawHandles(item, update);
+        }
+      }
+      if (draft.length) {
+        drawLine({ type: mode, draft: true }, layer)(draft);
+        for (const point of draft) {
+          L.circleMarker(point, { pane: 'toolHandles', radius: 4, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(layer);
+        }
+      }
+      controls();
+    }
+
+    function controls() {
+      const current = selected && find(selected);
+      const drawingNow = DRAW_MODES.includes(mode);
+      for (const button of document.querySelectorAll('#tools [data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      $('tool-undo').disabled = !draft.length && !history.canUndo();
+      $('tool-redo').disabled = draft.length > 0 || !history.canRedo();
+      $('tool-delete').disabled = !current;
+      $('tool-clear').disabled = !history.items().length;
+      const toggle = $('tool-visible');
+      const key = visible ? 'tool.hide' : 'tool.showItems';
+      toggle.dataset.i18nTitle = toggle.dataset.i18nLabel = key;
+      toggle.title = t(key);
+      toggle.setAttribute('aria-label', t(key));
+      toggle.setAttribute('aria-pressed', String(!visible));
+
+      $('tools-bar').hidden = mode === 'none';
+      if (mode === 'none') return;
+      const hint = mode === 'select' && current && current.type !== 'text' ? 'hint.vertex' : 'hint.' + mode;
+      $('tools-hint').textContent = t(hint);
+      $('draw-finish').hidden = mode !== 'polyline' || draft.length < 2;
+      $('draw-undo-point').hidden = !draft.length;
+      $('draw-cancel').hidden = !drawingNow;
+      $('edit-point-delete').hidden = !(current?.type === 'polyline' && vertex !== null && current.points.length > 2);
+      $('edit-text').hidden = !(mode === 'select' && current?.type === 'text');
+      $('edit-delete').hidden = !(mode === 'select' && current);
+    }
+
+    function setMode(next) {
+      mode = next;
+      draft = [];
+      vertex = null;
+      if (next !== 'select') selected = null;
+      if (next !== 'none' && !visible) {
+        visible = true;
+        save();
+      }
+      const drawingNow = DRAW_MODES.includes(mode);
+      if (drawingNow) map.closePopup();
+      map.getContainer().classList.toggle('drawing', drawingNow);
+      map.doubleClickZoom[drawingNow ? 'disable' : 'enable']();
+      render();
+    }
+
+    function select(id) {
+      selected = id;
+      vertex = null;
+      render();
+    }
+
+    function finish() {
+      if (mode !== 'polyline' || draft.length < 2) return;
+      const item = { id: newId(), type: 'polyline', points: draft };
+      draft = [];
+      setMode('select');
+      add(item);
+    }
+
+    function removeSelected() {
+      if (!selected) return;
+      const id = selected;
+      selected = null;
+      commit(history.items().filter((item) => item.id !== id));
+    }
+
+    function step(direction) {
+      if (direction === 'undo' && draft.length) {
+        draft = draft.slice(0, -1);
+      } else if (!draft.length && history[direction]()) {
+        vertex = null;
+        save();
+      }
+      render();
+    }
+
+    map.on('click', (e) => {
+      const point = [e.latlng.lat, e.latlng.lng];
+      if (mode === 'select') {
+        if (selected) select(null);
+        return;
+      }
+      if (mode === 'text') {
+        openEditor(null, point);
+        return;
+      }
+      if (mode !== 'line' && mode !== 'polyline') return;
+      const last = draft[draft.length - 1];
+      if (last && map.latLngToContainerPoint(last).distanceTo(e.containerPoint) < SNAP) {
+        finish(); // คลิกจุดสุดท้ายซ้ำ (หรือดับเบิลคลิก) ในโหมดหลายมุม
+        return;
+      }
+      draft = [...draft, point];
+      if (mode === 'line' && draft.length === 2) {
+        const item = { id: newId(), type: 'line', points: draft };
+        draft = [];
+        setMode('select');
+        add(item);
+      } else render();
+    });
+
+    // ----- คำแปล: แคชตามข้อความต้นฉบับ ไม่เรียกซ้ำ -----
+    const cache = (() => {
+      try {
+        return new Map(Object.entries(JSON.parse(localStorage.getItem(CACHE_KEY) || '{}')));
+      } catch {
+        return new Map();
+      }
+    })();
+    const inflight = new Map();
+    function translate(source) {
+      if (cache.has(source)) return Promise.resolve(cache.get(source));
+      if (!inflight.has(source)) {
+        inflight.set(source, (async () => {
+          const response = await fetch('/api/translate', {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: source }),
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const result = await response.json();
+          if (!result.zh || !result.en) throw new Error('empty');
+          cache.set(source, { zh: result.zh, en: result.en });
+          while (cache.size > 100) cache.delete(cache.keys().next().value);
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(cache)));
+          } catch {}
+          return cache.get(source);
+        })().finally(() => inflight.delete(source)));
+      }
+      return inflight.get(source);
+    }
+
+    async function fillTranslations(source) {
+      status('translating');
+      try {
+        const result = await translate(source);
+        history.patch((item) => LandDraw.withTranslation(item, source, result));
+        save();
+        status('');
+        render();
+      } catch {
+        status('translateFailed'); // แสดงข้อความต้นฉบับต่อไป
+      }
+    }
+
+    // ----- หน้าต่างแก้ไขข้อความ -----
+    let editing = null; // { item, at, translated }
+    const field = (l) => $('text-' + l);
+    function openEditor(item, at) {
+      editing = { item, at: item?.at ?? at, translated: {} };
+      for (const l of LandDraw.LANGS) field(l).value = item?.text[l] ?? '';
+      const style = item ?? LandDraw.DEFAULT_STYLE;
+      $('text-size').value = style.size;
+      $('text-color').value = style.color;
+      $('text-bg').value = style.bg;
+      $('text-opacity').value = Math.round(style.opacity * 100);
+      $('text-error').textContent = '';
+      $('text-editor').showModal();
+      field(lang()).focus();
+    }
+
+    $('text-translate').addEventListener('click', async () => {
+      const source = field('th').value.trim();
+      if (!source) return;
+      const session = editing;
+      $('text-error').textContent = t('translating');
+      try {
+        const result = await translate(source);
+        if (session !== editing || !$('text-editor').open || field('th').value.trim() !== source) return;
+        for (const l of ['zh', 'en']) field(l).value = session.translated[l] = result[l];
+        $('text-error').textContent = '';
+      } catch {
+        if (session === editing) $('text-error').textContent = t('translateFailed');
+      }
+    });
+
+    $('text-editor').querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const { item, at, translated } = editing;
+      const text = Object.fromEntries(LandDraw.LANGS.map((l) => [l, field(l).value.trim()]));
+      if (!LandDraw.LANGS.some((l) => text[l])) {
+        $('text-error').textContent = t('textRequired');
+        return;
+      }
+      const auto = {};
+      for (const l of ['zh', 'en']) {
+        auto[l] = Boolean(text[l]) && text[l] === translated[l]?.trim();
+        // คำแปลอัตโนมัติเดิมที่ไม่ได้แก้: ต้นฉบับเปลี่ยนแล้วให้แปลใหม่
+        if (!auto[l] && text[l] && item?.auto[l] && text[l] === item.text[l]) {
+          if (text.th && text.th !== item.text.th) text[l] = '';
+          else auto[l] = true;
+        }
+      }
+      const next = {
+        id: item?.id ?? newId(), type: 'text', at, text, auto,
+        size: Math.min(48, Math.max(10, Number($('text-size').value) || LandDraw.DEFAULT_STYLE.size)),
+        color: $('text-color').value, bg: $('text-bg').value, opacity: Number($('text-opacity').value) / 100,
+      };
+      $('text-editor').close();
+      if (mode !== 'select') setMode('select');
+      selected = next.id;
+      if (item) replace(next);
+      else add(next);
+      if (LandDraw.missing(next).length) fillTranslations(next.text.th);
+    });
+    $('text-cancel').addEventListener('click', () => $('text-editor').close());
+
+    // ----- ปุ่ม -----
+    $('tools-toggle').addEventListener('click', () => {
+      const open = $('tools-grid').hidden;
+      $('tools-grid').hidden = !open;
+      $('tools-toggle').setAttribute('aria-expanded', String(open));
+      if (!open) setMode('none');
+    });
+    for (const button of document.querySelectorAll('#tools [data-mode]')) {
+      button.addEventListener('click', () => setMode(mode === button.dataset.mode ? 'none' : button.dataset.mode));
+    }
+    $('tool-undo').addEventListener('click', () => step('undo'));
+    $('tool-redo').addEventListener('click', () => step('redo'));
+    $('draw-undo-point').addEventListener('click', () => step('undo'));
+    $('draw-finish').addEventListener('click', finish);
+    $('draw-cancel').addEventListener('click', () => setMode('none'));
+    $('tool-delete').addEventListener('click', removeSelected);
+    $('edit-delete').addEventListener('click', removeSelected);
+    $('edit-text').addEventListener('click', () => openEditor(find(selected)));
+    $('edit-point-delete').addEventListener('click', () => {
+      const item = find(selected);
+      const points = item.points.filter((_, i) => i !== vertex);
+      vertex = null;
+      replace({ ...item, points });
+    });
+    $('tool-clear').addEventListener('click', () => {
+      if (!window.confirm(t('confirmClear'))) return;
+      selected = null;
+      draft = [];
+      commit([]);
+    });
+    $('tool-visible').addEventListener('click', () => {
+      visible = !visible;
+      if (!visible) setMode('none');
+      save();
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ($('tools-grid').hidden || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) return;
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+        e.preventDefault();
+        step(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+      } else if (key === 'escape' && mode !== 'none') setMode('none');
+      else if (key === 'enter' && draft.length >= 2 && !e.target.closest?.('button')) finish();
+      else if ((key === 'delete' || key === 'backspace') && mode === 'select') removeSelected();
+    });
+
+    $('tools').hidden = false;
+    render();
+    return {
+      drawing: () => DRAW_MODES.includes(mode),
+      refresh() {
+        status('');
+        render();
+      },
+      items: () => history.items(),
+    };
+  },
+};

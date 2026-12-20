@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const out = path.join(ROOT, 'dist', 'site');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
-for (const name of ['index.html', 'app.js', 'app.css', 'area.js', 'view.js', 'notice.js', 'unify.js', 'i18n.js', 'measure.js', 'login.js', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'login.html', 'login.css']) {
+for (const name of ['index.html', 'app.js', 'app.css', 'area.js', 'view.js', 'notice.js', 'unify.js', 'i18n.js', 'measure.js', 'draw.js', 'tools.js', 'login.js', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'login.html', 'login.css']) {
   fs.copyFileSync(path.join(ROOT, 'web', name), path.join(out, name));
 }
 const leaflet = path.dirname(require.resolve('leaflet/dist/leaflet.js'));

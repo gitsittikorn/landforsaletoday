@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -174,7 +174,9 @@
     el('div', { textContent: t('accessArea', areaText(link.tenths)) }),
     el('div', { textContent: t('notForSale') }));
 
+  let tools = null;
   map.on('click', (e) => {
+    if (tools?.drawing()) return; // คลิกเป็นของเครื่องมือวาด ไม่เปิดข้อมูลแปลง
     const { lat, lng } = e.latlng;
     if (access && link.rings.some((ring) => LandView.insideRing(lat, lng, ring))) {
       L.popup().setLatLng(e.latlng).setContent(accessPopup()).openOn(map);
@@ -667,6 +669,7 @@
     translatePage();
     translateMap();
     render();
+    tools.refresh();
   };
   map.setView(data.units[0].marker, 17);
   translateMap(); // หลัง setView: ชั้นภาพถ่ายจึงลงเครดิตแล้ว เปลี่ยนภาษาได้โดยไม่ซ้ำ
@@ -674,5 +677,6 @@
   applySettings();
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();
+  tools = LandTools.init({ map, t, lang: () => lang });
   document.body.dataset.ready = 'true';
 })();

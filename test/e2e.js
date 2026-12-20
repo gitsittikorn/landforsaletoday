@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
+const testTools = require('./e2e-tools');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8799;
@@ -25,7 +26,7 @@ async function main() {
   const put = spawnSync(process.execPath, [WRANGLER, 'kv', 'key', 'put', 'data', '--path', data, '--binding', 'MAP_DATA', '--env', 'internal', '--local', '--persist-to', STATE], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(put.status, 0, put.stderr);
 
-  const server = spawn(process.execPath, [WRANGLER, 'dev', '--env', 'internal', '--port', String(PORT), '--persist-to', STATE,
+  const server = spawn(process.execPath, [WRANGLER, 'dev', '--local', '--env', 'internal', '--port', String(PORT), '--persist-to', STATE,
     '--var', `ADMIN_PASSWORD_HASH:${await hashPassword(PASSWORD)}`], { cwd: ROOT, stdio: 'ignore' });
   let browser;
   try {
@@ -36,7 +37,7 @@ async function main() {
     }
 
     // เปิดตรง ๆ โดยไม่ Login
-    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
+    const paths = ['/', '/index.html', '/app.js', '/i18n.js', '/measure.js', '/draw.js', '/tools.js', '/app.css', '/area.js', '/view.js', '/vendor/leaflet.js', '/api/data', '/api/session', '/data.json', '/login.html'];
     for (const p of paths) {
       const r = await fetch(BASE + p, { redirect: 'manual' });
       const body = await r.text();
@@ -339,6 +340,8 @@ async function main() {
     assert.equal((await page.locator('.leaflet-control-attribution').innerText()).split('Esri').length, 2, 'เครดิตแผนที่ไม่ซ้ำ');
     console.log('ผ่าน: 3 ภาษา');
 
+    await testTools({ page, ready, shot });
+
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {
       const c = [...document.querySelectorAll('.num span')].map((n) => n.getBoundingClientRect());
@@ -453,6 +456,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error.message);
+  console.error(error.stack);
   process.exitCode = 1;
 });

@@ -1,5 +1,6 @@
 // ทุกคำขอผ่านที่นี่ก่อน (run_worker_first) ไฟล์และข้อมูลจะออกไปเมื่อมี session เท่านั้น
 import { SESSION_SECONDS } from './store.js';
+import { MAX_TEXT, translate } from './translate.js';
 
 const COOKIE = '__Host-lm_session';
 // ไอคอนไม่มีข้อมูล จึงเปิดได้เพื่อให้หน้า Login แสดงไอคอน
@@ -97,6 +98,7 @@ async function route(request, env) {
       if (result.status === 'unconfigured') return loginPage(env, url, { status: 503, next, message: 'ระบบยังไม่ได้ตั้งรหัสผ่าน' });
       return loginPage(env, url, { status: 401, next, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' });
     }
+    if (path === '/api/translate') return translateRoute(request, env, store, token);
     return reply('Method Not Allowed', { status: 405 });
   }
 
@@ -124,6 +126,23 @@ async function route(request, env) {
   }
   const assetPath = path === '/' ? '/index.html' : path;
   return withHeaders(await env.ASSETS.fetch(new Request(new URL(assetPath, url), request)));
+}
+
+/** POST {text} -> {zh, en} ต้อง Login และส่งจากเว็บนี้เท่านั้น */
+async function translateRoute(request, env, store, token) {
+  const json = (status, body) => reply(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+  if (!(await store.session(token))) return json(401, { error: 'unauthorized' });
+  if (!env.AI) return json(501, { error: 'unavailable' });
+  if (Number(request.headers.get('Content-Length') || 0) > 8192) return json(413, { error: 'too-long' });
+  const body = await request.json().catch(() => null);
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  if (!text || text.length > MAX_TEXT) return json(400, { error: 'bad-text' });
+  try {
+    return json(200, await translate(env, text));
+  } catch (error) {
+    console.error('translate', error?.message);
+    return json(502, { error: 'translate' });
+  }
 }
 
 function withHeaders(asset) {
