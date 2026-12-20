@@ -189,16 +189,31 @@ async function main() {
     assert.deepEqual(await state(), expected(['A']));
     assert.equal(await page.locator('path.access, #access-note').count(), 0);
     assert.equal((await rows()).filter((r) => r.endsWith('(ซ่อน)')).length, 3);
-    await page.click('[data-preset=all]');
-    assert.deepEqual(await state(), expected(['A', 'D', 'C']), 'มุมมองด่วนต้องไม่เลือกตัวที่ซ่อน');
-    assert.equal(await page.getAttribute('[data-preset=all]', 'aria-pressed'), 'true');
-    assert.ok(await page.isDisabled('[data-preset=small]'));
+    const presets = () => page.locator('#presets button').evaluateAll((list) => list.filter((b) => b.checkVisibility()).map((b) => b.dataset.preset));
+    assert.deepEqual(await presets(), ['big']);
+    assert.equal(await page.getAttribute('[data-preset=big]', 'aria-pressed'), 'true');
     await page.goto(BASE + '/?preset=sale&access=1');
     await ready();
     assert.deepEqual(await state(), expected(['A']), 'จำค่าหลังรีเฟรช');
     assert.ok(!(await page.isChecked('#access')) && !(await page.isChecked('#lines')));
+    assert.deepEqual(await presets(), ['big'], 'จำค่าหลังรีเฟรช');
     await page.click('#settings-open');
     await page.click('#settings-all');
+    assert.deepEqual(await presets(), ['big', 'small', 'sale', 'all']);
+    // ซ่อนกลุ่มของมุมมองที่ใช้งานอยู่: มุมมองนั้นถูกยกเลิกและยอดรวมอัปเดตทันที
+    await page.click('#settings-close');
+    await page.click('[data-preset=sale]');
+    await page.click('#settings-open');
+    for (const [key, left, shownPresets] of [['group:A', ['B'], ['small']], ['group:B', [], []]]) {
+      await page.uncheck(`#settings-list input[data-key="${key}"]`);
+      assert.deepEqual(await state(), expected(left));
+      assert.deepEqual(await presets(), shownPresets);
+    }
+    assert.ok(await page.locator('#presets').isHidden());
+    await page.check('#settings-list input[data-key="group:A"]');
+    assert.deepEqual(await presets(), ['big']);
+    await page.check('#settings-list input[data-key="group:B"]');
+    assert.deepEqual(await presets(), ['big', 'small', 'sale', 'all']);
     assert.deepEqual(await rows(), allRows, 'ตำแหน่งและลำดับเดิม');
     assert.ok(!(await page.isChecked('#groups input[value=B]')));
     await page.click('#settings-reset');

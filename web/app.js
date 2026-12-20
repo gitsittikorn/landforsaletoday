@@ -361,8 +361,8 @@
     declutter();
     for (const box of document.querySelectorAll('#groups input')) box.checked = selected.has(box.value);
     for (const button of document.querySelectorAll('#presets button')) {
-      const wanted = presetGroups(button);
-      button.setAttribute('aria-pressed', String(wanted.length > 0 && wanted.length === selected.size && wanted.every((g) => selected.has(g))));
+      const wanted = button.dataset.groups.split(',');
+      button.setAttribute('aria-pressed', String(wanted.length === selected.size && wanted.every((g) => selected.has(g))));
     }
     $('legend').replaceChildren(
       ...shown.map((u) => {
@@ -412,7 +412,6 @@
     box.checked = checked;
     box.dispatchEvent(new Event('change')); // ใช้ทางเดียวกับการคลิกเอง แผนที่และยอดรวมจึงอัปเดตตาม
   };
-  const presetGroups = (button) => button.dataset.groups.split(',').filter((g) => !hidden.has('group:' + g));
 
   /** ซ่อน/แสดงแถวตามการตั้งค่า แถวที่ซ่อนต้องไม่ถูกเลือกค้างไว้ */
   function applySettings() {
@@ -421,7 +420,10 @@
       box.closest('label').classList.toggle('user-hidden', hide);
       if (hide) setChecked(box, false);
     }
-    for (const button of document.querySelectorAll('#presets button')) button.disabled = !presetGroups(button).length;
+    // มุมมองด่วนต้องใช้ทุกกลุ่มของมัน: ซ่อนกลุ่มใดกลุ่มหนึ่งก็ซ่อนปุ่มนั้น
+    const presets = [...document.querySelectorAll('#presets button')];
+    for (const button of presets) button.classList.toggle('user-hidden', button.dataset.groups.split(',').some((g) => hidden.has('group:' + g)));
+    $('presets').closest('section').classList.toggle('user-hidden', presets.every((b) => b.classList.contains('user-hidden')));
   }
 
   function listSettings() {

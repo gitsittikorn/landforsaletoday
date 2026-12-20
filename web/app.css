@@ -17,7 +17,8 @@ h2 { font-size: 12px; margin: 0 0 8px; color: var(--muted); font-weight: 600; le
 #content { overflow-y: auto; min-height: 0; }
 #panel.collapsed #content { display: none; }
 section { padding: 12px 16px 0; }
-#presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#presets { display: flex; flex-wrap: wrap; gap: 6px; }
+#presets button { flex: 1 1 calc(50% - 3px); } /* ปุ่มที่เหลือเลขคี่ ปุ่มสุดท้ายขยายเต็มแถว */
 #presets button, footer button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 8px; font-size: 13px; width: 100%; }
 #presets button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; font-size: 14px; }
