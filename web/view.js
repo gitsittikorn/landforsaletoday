@@ -24,13 +24,23 @@
     const c = (q.get('c') || '').split(',').map(Number);
     const z = Number(q.get('z'));
     const valid = c.length === 2 && c.every(Number.isFinite) && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180 && z >= 3 && z <= 21;
-    return { groups: available.filter((g) => groups.includes(g)), center: valid ? c : null, zoom: valid ? z : null, unified: q.get('unified') === '1' };
+    return { groups: available.filter((g) => groups.includes(g)), center: valid ? c : null, zoom: valid ? z : null, unified: q.get('unified') === '1', access: q.get('access') === '1' };
   }
 
-  function buildQuery(groups, center, zoom, unified) {
-    let query = '?groups=' + groups.join(',') + (unified ? '&unified=1' : '');
+  function buildQuery(groups, center, zoom, unified, access) {
+    let query = '?groups=' + groups.join(',') + (unified ? '&unified=1' : '') + (access ? '&access=1' : '');
     if (center) query += '&c=' + center[0].toFixed(6) + ',' + center[1].toFixed(6) + '&z=' + zoom;
     return query;
+  }
+
+  /** จุดอยู่ในวงปิดหรือไม่: ring = [[lat, lon], ...] */
+  function insideRing(lat, lon, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, b] = ring[i], [c, d] = ring[j];
+      if (a > lat !== c > lat && lon < b + ((lat - a) / (c - a)) * (d - b)) inside = !inside;
+    }
+    return inside;
   }
 
   /** ดันหมุดที่ซ้อนกันออกจากกัน: points = [{x, y, size}] หน่วยพิกเซล คืนตำแหน่งใหม่ตามลำดับเดิม */
@@ -56,7 +66,7 @@
     return out;
   }
 
-  const api = { PRESETS, parseView, buildQuery, spread };
+  const api = { PRESETS, parseView, buildQuery, spread, insideRing };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandView = api;
 })(this);

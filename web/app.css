@@ -63,4 +63,5 @@ footer > * { flex: 1; margin: 0; }
 .unified-switch input:checked { background: var(--accent); }
 .unified-switch input:checked::after { left: 18px; }
 .unified-switch b, .unified-switch small { display: block; }
-#parcels[hidden] { display: none; }
+#parcels[hidden], .row[hidden] { display: none; }
+.access-key { display: inline-block; width: 22px; height: 11px; margin-left: 4px; background: #757575; border: 2px dashed #212121; vertical-align: -1px; }

@@ -134,6 +134,48 @@ async function main() {
     await page.uncheck('#groups input[value=D]');
     console.log('ผ่าน: preset, checkbox, legend, พื้นที่รวม, URL');
 
+    // ทางเชื่อมแปลงเล็ก: เปิดปิดได้โดยยอดพื้นที่และรายการแปลงไม่เปลี่ยน
+    await page.click('[data-preset=sale]');
+    const before = await state();
+    await page.check('#access');
+    assert.deepEqual(await state(), before);
+    assert.equal(await page.locator('path.access').count(), 1);
+    assert.match(await page.locator('#access-note').innerText(), /ทางเชื่อมแปลงเล็ก .*ไม่รวมในพื้นที่ขาย/);
+    assert.equal(new URL(page.url()).searchParams.get('access'), '1');
+    await shot('access-sale');
+    const box = await page.locator('path.access').boundingBox();
+    // แถบอยู่แนวทแยง กึ่งกลางกรอบอาจอยู่นอกแถบ จึงหาจุดกึ่งกลางตามแนวตั้งภายใน path
+    const at = await page.evaluate(() => {
+      const path = document.querySelector('path.access'), matrix = path.getScreenCTM(), b = path.getBBox();
+      const x = b.x + b.width / 2, ys = [];
+      for (let y = b.y; y <= b.y + b.height; y++) if (path.isPointInFill(new DOMPoint(x, y))) ys.push(y);
+      const p = new DOMPoint(x, ys[ys.length >> 1]).matrixTransform(matrix);
+      return [p.x, p.y];
+    });
+    assert.ok(at[0] > box.x && at[1] > box.y);
+    await page.mouse.click(...at);
+    assert.match(await page.locator('.leaflet-popup-content').innerText(), /ทางเชื่อมแปลงเล็ก/);
+    await page.click('[data-preset=big]');
+    assert.ok(await page.isChecked('#access'), 'preset ต้องไม่ปิดทางเชื่อม');
+    await page.check('#unified');
+    await page.locator('body[data-unified=ready]').waitFor();
+    assert.equal(await page.locator('path.access').count(), 1);
+    await shot('access-unified');
+    await page.uncheck('#unified');
+    await page.uncheck('#access');
+    assert.equal(await page.locator('path.access, #access-note').count(), 0);
+    for (const [name, viewport] of [['access-tablet', { width: 834, height: 1112 }], ['access-mobile', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(viewport);
+      await page.goto(BASE + '/?preset=sale&access=1');
+      await ready();
+      assert.equal(await page.locator('path.access').count(), 1);
+      await shot(name);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BASE + '/');
+    await ready();
+    console.log('ผ่าน: ทางเชื่อมแปลงเล็ก');
+
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
     const overlaps = () => page.evaluate(() => {
       const c = [...document.querySelectorAll('.num span')].map((n) => n.getBoundingClientRect());

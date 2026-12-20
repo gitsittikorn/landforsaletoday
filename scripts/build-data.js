@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const { paintParcels, findRegion, splitRegion } = require('../src/export');
+const { clipAccess } = require('../src/access');
+const { tenthsFromSquareMeters, formatArea } = require('../web/area');
 const { selectRecords, buildBundle, checkTotals, UNSOLD_COLOR } = require('../src/bundle');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -31,11 +33,29 @@ async function main() {
     };
   });
   const browser = await chromium.launch({ channel: 'chrome' });
-  let fills;
+  // ทางเชื่อมแปลงเล็ก: ตัดจากพื้นที่ระบายสีของแปลงต้นทางด้วยกรอบใน groups.json
+  const link = config.accessLink;
+  const source = link && selected.find((s) => s.record.parcelNo === String(link.parcelNo));
+  if (link && !source) throw new Error(`ไม่พบโฉนด ${link.parcelNo} ของ accessLink`);
+  let fills, sourceMask;
   try {
     const page = await browser.newPage();
     await page.addScriptTag({ content: [findRegion, splitRegion, paintParcels].map(String).join('\n') });
     fills = await page.evaluate(([p, o]) => window.paintParcels(p, o), [points, tiles]);
+    const fill = source && fills.find((f) => f.order === source.order)?.fill;
+    if (source && !fill) throw new Error(`ระบายสีโฉนด ${link.parcelNo} ไม่สำเร็จ จึงสร้างทางเชื่อมไม่ได้`);
+    if (fill) {
+      const image = await page.evaluate(async (url) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const ctx = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const rgba = ctx.getImageData(0, 0, img.width, img.height).data;
+        return { width: img.width, height: img.height, alpha: Array.from({ length: img.width * img.height }, (_, i) => rgba[i * 4 + 3]) };
+      }, fill.url);
+      sourceMask = { ...image, bounds: fill.bounds };
+    }
   } finally {
     await browser.close();
   }
@@ -45,9 +65,15 @@ async function main() {
     console.log(`โฉนด ${record.parcelNo}: ${f.fill ? 'ระบายสี' : 'ไม่สำเร็จ'} (${f.ratio ? Math.round(f.ratio * 100) + '%' : '-'})`);
   }
 
+  const access = sourceMask && {
+    order: source.order,
+    ...clipAccess(sourceMask, link.clip, tenthsFromSquareMeters(source.record.area.squareMeters)),
+  };
+  if (access) console.log(`ทางเชื่อมแปลงเล็ก (ค่าประมาณ): ${formatArea(access.tenths)}`);
+
   fs.mkdirSync(path.join(ROOT, 'dist', 'data'), { recursive: true });
   for (const build of ['internal', 'public']) {
-    const bundle = buildBundle({ config, selected, fills, tiles, build });
+    const bundle = buildBundle({ config, selected, fills, tiles, build, access });
     const file = path.join(ROOT, 'dist', 'data', `${build}.json`);
     fs.writeFileSync(file, JSON.stringify(bundle), 'utf8');
     console.log(`\n${build}: ${bundle.units.length} รายการ ${(fs.statSync(file).size / 1e6).toFixed(1)} MB`);

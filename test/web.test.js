@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { formatArea, tenthsFromSquareMeters } = require('../web/area');
 const { parseView, buildQuery } = require('../web/view');
+const { clipAccess } = require('../src/access');
 const { selectRecords, buildBundle, checkTotals } = require('../src/bundle');
 
 test('รวมเนื้อที่แบบไม่คลาดเคลื่อน', () => {
@@ -137,4 +138,16 @@ test('spread แยกหมุดที่ซ้อนกันและไม�
   const out = spread(points);
   for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) >= 23.9);
   assert.deepEqual(out[3], { x: 200, y: 200 });
+});
+
+test('ทางเชื่อม: ตัดเฉพาะส่วนที่ทับแปลง และคิดเนื้อที่ตามสัดส่วน', () => {
+  const mask = { alpha: new Array(100).fill(102), width: 10, height: 10, bounds: [[0, 0], [10, 10]] };
+  // กรอบกว้างเกินแปลง เอาเฉพาะครึ่งตะวันออก
+  const { rings, tenths } = clipAccess(mask, [[-5, 5], [15, 5], [15, 20], [-5, 20]], 1000);
+  assert.equal(tenths, 500);
+  const lons = rings.flat().map((p) => p[1]);
+  assert.deepEqual([Math.min(...lons), Math.max(...lons)], [5, 10]);
+  assert.throws(() => clipAccess(mask, [[20, 20], [21, 20], [21, 21]], 1000), /ไม่ทับ/);
+  assert.equal(parseView('?access=1', ['A']).access, true);
+  assert.match(buildQuery(['A'], null, 0, false, true), /&access=1$/);
 });

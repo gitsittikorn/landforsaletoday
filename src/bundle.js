@@ -42,8 +42,9 @@ function selectRecords(config, records) {
 /**
  * @param fills ผลจาก paintParcels: [{order, fill:{url, partUrls, bounds, label, restLabel, segments}}]
  * @param build 'internal' | 'public'
+ * @param access ผลจาก clipAccess (ไม่บังคับ) ไม่อยู่ใน units จึงไม่ถูกรวมในพื้นที่ใด ๆ
  */
-function buildBundle({ config, selected, fills, tiles, build }) {
+function buildBundle({ config, selected, fills, tiles, build, access }) {
   const include = build === 'public' ? config.publicGroups : config.groups.map((g) => g.id);
   const unsold = config.groups.find((g) => g.offered === false);
   const units = [];
@@ -79,13 +80,20 @@ function buildBundle({ config, selected, fills, tiles, build }) {
   const shown = units.filter((u) => include.includes(u.group));
   // เก็บเฉพาะภาพเส้นแปลงรอบพื้นที่ที่แสดงจริง
   const margin = 0.0015;
+  const areas = shown.map((u) => u.fill.bounds);
+  if (access) {
+    const points = access.rings.flat();
+    const lats = points.map((p) => p[0]), lons = points.map((p) => p[1]);
+    areas.push([[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]]);
+  }
   const near = ({ bbox: [w, s, e, n] }) =>
-    shown.some(({ fill: { bounds: [[south, west], [north, east]] } }) =>
+    areas.some(([[south, west], [north, east]]) =>
       e >= west - margin && w <= east + margin && n >= south - margin && s <= north + margin);
   return {
     build,
     groups: config.groups.filter((g) => include.includes(g.id)).map(({ id, name, offered }) => ({ id, name, offered: offered !== false })),
     units: shown,
+    ...(access && { accessLink: access }),
     splitLines: splitLines.filter((s) => s.groups.some((g) => include.includes(g))),
     tiles: tiles.filter(near),
   };

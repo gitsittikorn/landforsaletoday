@@ -74,6 +74,8 @@
   const view = LandView.parseView(location.search, available);
   const selected = new Set(view.groups);
 
+  const link = data.accessLink; // ข้อมูลชุดเก่าไม่มีทางเชื่อม: ซ่อนตัวเลือก
+  let access = Boolean(link) && view.access;
   const map = L.map('map', { maxZoom: 21, zoomSnap: 0.25, zoomControl: false });
   L.control.zoom({ position: 'topright' }).addTo(map);
   const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -137,8 +139,25 @@
     ),
   }));
 
+  // ทางเชื่อมแปลงเล็ก: สีเทาเข้ม ขอบเส้นประ แยกจากพื้นที่ขาย และไม่อยู่ใน units จึงไม่ถูกรวมยอด
+  const accessLayer = L.layerGroup(
+    link ? [
+      L.polygon(link.rings, { stroke: false, fillColor: '#757575', fillOpacity: 0.75, interactive: false, className: 'access' }),
+      L.polygon(link.rings, { color: '#212121', weight: 4, fill: false, interactive: false }),
+      L.polygon(link.rings, { color: '#fff', weight: 2, dashArray: '6 5', fill: false, interactive: false }),
+    ] : []
+  );
+  const accessPopup = () => el('div', {}, el('b', { textContent: 'ทางเชื่อมแปลงเล็ก' }),
+    el('div', { textContent: `ส่วนหนึ่งของแปลงลำดับที่ ${link.order}` }),
+    el('div', { textContent: `พื้นที่โดยประมาณ ${LandArea.formatArea(link.tenths)}` }),
+    el('div', { textContent: 'ไม่รวมในพื้นที่ขาย' }));
+
   map.on('click', (e) => {
     const { lat, lng } = e.latlng;
+    if (access && link.rings.some((ring) => LandView.insideRing(lat, lng, ring))) {
+      L.popup().setLatLng(e.latlng).setContent(accessPopup()).openOn(map);
+      return;
+    }
     if (unified) {
       if (merged && merged.contains(lat, lng)) L.popup().setLatLng(e.latlng).setContent(merged.popup()).openOn(map);
       return;
@@ -332,8 +351,11 @@
       el('small', { textContent: shown.length ? 'พื้นที่รวมที่เลือก' : 'ยังไม่ได้เลือกกลุ่ม' }),
       el('strong', { textContent: LandArea.formatArea(sum(shown)) }),
       el('small', { textContent: `${LandArea.squareMeters(sum(shown)).toLocaleString('en-US')} ตร.ม. · ${shown.length} รายการ` }),
-      ...(unified ? [el('small', { id: 'pieces' })] : [])
+      ...(unified ? [el('small', { id: 'pieces' })] : []),
+      ...(access ? [el('small', { id: 'access-note', textContent: `(พื้นที่ทางเชื่อมแปลงเล็ก ${LandArea.formatArea(link.tenths)} ไม่รวมในพื้นที่ขาย · ค่าประมาณ)` })] : [])
     );
+    accessLayer[access ? 'addTo' : 'removeFrom'](map);
+    $('access').checked = access;
     if (unified) renderUnified(shown);
     else clearUnified();
     declutter();
@@ -363,7 +385,8 @@
       available.filter((g) => selected.has(g)),
       withView ? [map.getCenter().lat, map.getCenter().lng] : null,
       map.getZoom(),
-      unified
+      unified,
+      access
     );
 
   function select(groups) {
@@ -396,6 +419,15 @@
     );
   }
 
+  if (link) {
+    $('access-row').hidden = false;
+    $('access-row').querySelector('small').textContent = `โดยประมาณ ${LandArea.formatArea(link.tenths)} · ไม่รวมในพื้นที่ขาย`;
+  }
+  $('access').addEventListener('change', (e) => {
+    access = e.target.checked;
+    render(); // คงตำแหน่งและระดับซูมเดิม
+    history.replaceState(null, '', currentQuery(false));
+  });
   $('lines').addEventListener('change', showLines);
   $('unified').addEventListener('change', (e) => {
     unified = e.target.checked;
