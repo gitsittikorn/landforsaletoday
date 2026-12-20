@@ -4,7 +4,7 @@
 
 ## สถานะตอนนี้
 
-- เว็บจริง (internal และ public) = branch `main` commit `f7e907a` (3 ภาษา, ขนาดพื้นที่, Map Tools, ชื่อกลุ่มใหม่; deploy แล้ว 2026-12-20)
+- เว็บจริง (internal และ public) = branch `main` commit `1f0a6e8` (3 ภาษา, ขนาดพื้นที่, Map Tools, ลากจัดป้าย, ตร.ม. ในวงเล็บ; deploy แล้ว 2026-12-20)
 - Phase 1 เสร็จแล้วใน branch `phase-1-projects` commit `490a2b0` **ยังไม่ได้ push, deploy หรือรวมเข้า `main`**
 - tag `before-phase-1` = จุดก่อนเริ่ม Phase 1
 - ทดสอบแล้ว: `npm test` ผ่าน 32 ข้อ, `npm run test:e2e` ผ่านทั้งหมด
