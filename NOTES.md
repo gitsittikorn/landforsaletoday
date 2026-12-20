@@ -4,7 +4,7 @@
 
 ## สถานะตอนนี้
 
-- เว็บจริง (internal และ public) = branch `main` commit `e0f3883`
+- เว็บจริง (internal และ public) = branch `main` commit `0004e7e` (เพิ่ม 3 ภาษา และขนาดพื้นที่บนแผนที่ deploy แล้ว 2026-12-20)
 - Phase 1 เสร็จแล้วใน branch `phase-1-projects` commit `490a2b0` **ยังไม่ได้ push, deploy หรือรวมเข้า `main`**
 - tag `before-phase-1` = จุดก่อนเริ่ม Phase 1
 - ทดสอบแล้ว: `npm test` ผ่าน 32 ข้อ, `npm run test:e2e` ผ่านทั้งหมด
@@ -15,7 +15,7 @@
 
 1. ตัดสินใจ: push `phase-1-projects` แล้ว deploy เว็บ internal เพื่อลองหรือไม่ (`npm run deploy:internal`)
 2. ลองบนเว็บจริง: สลับ/สร้าง/เปลี่ยนชื่อโครงการ, ดาวน์โหลดไฟล์สำรอง, กู้คืน
-3. พอใจแล้วจึงรวมเข้า `main` และแตก branch ของ Phase 2
+3. รวม `main` เข้า `phase-1-projects` ก่อน (ข้อความใหม่ใน Phase 1 ต้องเพิ่มคำแปลใน `web/i18n.js`) แล้วรันเทสต์ใหม่ พอใจจึงรวมเข้า `main` และแตก branch ของ Phase 2
 4. ถ้ามีปัญหา: `git switch main` แล้ว `npm run deploy:internal` (Phase 1 ไม่มี migration ของ Durable Object)
 
 ## แผน (แยก branch ต่อ Phase)
