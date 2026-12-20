@@ -36,8 +36,11 @@
     if (item.type !== 'text' || !isPoint(item.at)) return null;
     const text = Object.fromEntries(LANGS.map((l) => [l, typeof item.text?.[l] === 'string' ? item.text[l] : '']));
     if (!LANGS.some((l) => text[l])) return null;
+    // src: ข้อความไทยที่คำแปลนั้นแปลมา เก็บเฉพาะคำแปลที่ยังไม่อัปเดต
+    const src = Object.fromEntries(['zh', 'en'].filter((l) => text[l] && typeof item.src?.[l] === 'string').map((l) => [l, item.src[l]]));
     return {
       id: item.id, type: 'text', at: item.at, text,
+      ...(Object.keys(src).length && { src }),
       auto: { zh: item.auto?.zh === true, en: item.auto?.en === true },
       size: clamp(item.size, 10, 48, DEFAULT_STYLE.size),
       color: isColor(item.color) ? item.color : DEFAULT_STYLE.color,
@@ -63,6 +66,24 @@
 
   /** ภาษาที่ต้องแปลจากข้อความไทย: ช่องว่างเท่านั้น (ช่องที่กรอกเองไม่ถูกทับ) */
   const missing = (item) => (item.text.th ? ['zh', 'en'].filter((l) => !item.text[l]) : []);
+
+  /** มีคำแปลที่แปลจากข้อความไทยรุ่นก่อนหรือไม่ (basis = ข้อความไทยของคำแปลแต่ละภาษา) */
+  const isStale = (text, basis) => Boolean(text.th) && ['zh', 'en'].some((l) => text[l] && basis[l] !== text.th);
+
+  /**
+   * ข้อความที่จะบันทึก: คำแปลอัตโนมัติที่ล้าสมัยถูกล้างเพื่อแปลใหม่
+   * คำแปลที่แก้เองคงไว้ และจำต้นฉบับเดิมเพื่อแสดงว่ายังไม่อัปเดต
+   */
+  function settle(text, auto, basis) {
+    const next = { text: { ...text }, auto: {} }, src = {};
+    for (const l of ['zh', 'en']) {
+      const old = Boolean(text.th && text[l]) && basis[l] !== text.th;
+      if (old && auto[l]) next.text[l] = '';
+      else if (old) src[l] = basis[l];
+      next.auto[l] = Boolean(next.text[l]) && auto[l];
+    }
+    return Object.keys(src).length ? { ...next, src } : next;
+  }
 
   /** ใส่คำแปลอัตโนมัติ เฉพาะเมื่อต้นฉบับยังตรงกับที่ส่งแปลและช่องยังว่าง */
   function withTranslation(item, source, result) {
@@ -107,7 +128,7 @@
     };
   }
 
-  const api = { LANGS, DEFAULT_STYLE, boxSize, distance, segments, total, formatMeters, parse, serialize, textFor, missing, withTranslation, createHistory };
+  const api = { LANGS, DEFAULT_STYLE, boxSize, distance, segments, total, formatMeters, parse, serialize, textFor, missing, isStale, settle, withTranslation, createHistory };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandDraw = api;
 })(this);

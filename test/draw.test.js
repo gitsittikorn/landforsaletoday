@@ -58,3 +58,15 @@ test('LocalStorage: อ่านกลับได้ และข้อมู�
   assert.equal(rest.length, 0);
   assert.deepEqual([only.size, only.color, only.opacity], [48, D.DEFAULT_STYLE.color, 0]);
 });
+
+test('คำแปลล้าสมัย: อัตโนมัติถูกล้าง ที่แก้เองคงไว้และจำต้นฉบับเดิม', () => {
+  const D = require('../web/draw');
+  const text = { th: 'ใหม่', zh: '旧', en: 'Mine' };
+  const basis = { zh: 'เก่า', en: 'เก่า' };
+  assert.equal(D.isStale(text, basis), true);
+  assert.equal(D.isStale(text, { zh: 'ใหม่', en: 'ใหม่' }), false);
+  const saved = D.settle(text, { zh: true, en: false }, basis);
+  assert.deepEqual(saved, { text: { th: 'ใหม่', zh: '', en: 'Mine' }, auto: { zh: false, en: false }, src: { en: 'เก่า' } });
+  const item = { id: 'a', type: 'text', at: [8, 98], ...saved };
+  assert.deepEqual(D.parse(D.serialize(true, [item])).items[0].src, { en: 'เก่า' });
+});

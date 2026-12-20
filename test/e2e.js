@@ -78,7 +78,7 @@ async function main() {
 
     const [cookie] = await context.cookies();
     assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Lax');
-    assert.ok(Math.abs(cookie.expires - Date.now() / 1000 - 3600) < 30);
+    assert.ok(Math.abs(cookie.expires - Date.now() / 1000 - 14 * 86400) < 30);
     assert.equal(await page.evaluate(() => document.cookie), '');
     console.log('ผ่าน: Login และคุณสมบัติ cookie');
 

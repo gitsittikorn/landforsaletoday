@@ -271,7 +271,7 @@ npm run data:upload:public
 ### ความปลอดภัย
 - ทุกคำขอผ่าน Worker ก่อน (`run_worker_first`) มีเพียงหน้า Login และ CSS ของมันที่เปิดได้โดยไม่มี session
 - รหัสผ่านเก็บเป็นแฮช PBKDF2-SHA256 ใน Worker secret ไม่อยู่ในโค้ดหรือ repo
-- cookie `__Host-lm_session`: HttpOnly, Secure, SameSite=Lax, อายุ 3600 วินาที (ไม่ต่ออายุ) เก็บเฉพาะ token สุ่ม
+- cookie `__Host-lm_session`: HttpOnly, Secure, SameSite=Lax, อายุ 14 วัน (1,209,600 วินาที ไม่ต่ออายุ) เก็บเฉพาะ token สุ่ม
 - Logout ลบ session ฝั่ง server
 - รหัสผิด 5 ครั้งต่อ IP (หรือรวม 100 ครั้ง) ใน 15 นาที จะถูกพักชั่วคราว
 - ผู้ที่ Login แล้วบันทึกข้อมูลหรือจับภาพหน้าจอได้ ระบบป้องกันได้เฉพาะคนที่ไม่มีรหัสผ่าน
@@ -283,7 +283,7 @@ npm run data:upload:public
 | อาการ | สาเหตุ |
 |---|---|
 | หน้า error ของ Cloudflare 1027 | ถึงโควตาคำขอรายวันของแพ็กเกจฟรี รีเซ็ต 00:00 UTC (07:00 น.) กรณีนี้โค้ดของเว็บไม่ได้ทำงาน จึงแสดง modal ไม่ได้ |
-| กลับหน้า Login พร้อมข้อความเซสชันหมดอายุ | ครบ 1 ชั่วโมง |
+| กลับหน้า Login พร้อมข้อความเซสชันหมดอายุ | ครบ 14 วัน |
 | Login ถูกพัก | รหัสผิดเกินกำหนด |
 
 ดู error ฝั่ง server: `npx wrangler tail --env internal`

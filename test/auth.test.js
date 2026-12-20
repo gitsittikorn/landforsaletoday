@@ -78,7 +78,7 @@ test('Login สำเร็จได้ cookie ตามเงื่อนไข
   assert.equal(r.status, 303);
   assert.equal(r.headers.get('Location'), '/?groups=A,B');
   const header = r.headers.get('Set-Cookie');
-  for (const part of ['__Host-lm_session=', 'Max-Age=3600', 'HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) assert.ok(header.includes(part), part);
+  for (const part of ['__Host-lm_session=', 'Max-Age=1209600', 'HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) assert.ok(header.includes(part), part);
   assert.ok(!header.includes(PASSWORD));
   const cookie = header.split(';')[0];
   assert.ok(![...storage.map.keys()].some((k) => k.includes(cookie.split('=')[1])), 'ไม่เก็บ token ตรง ๆ');
@@ -91,12 +91,12 @@ test('Login สำเร็จได้ cookie ตามเงื่อนไข
   assert.equal((await get('/api/data', cookie)).status, 401);
 });
 
-test('session หมดอายุใน 1 ชั่วโมง', async () => {
+test('session หมดอายุใน 14 วัน', async () => {
   const { store, storage, env } = await setup();
   const start = Date.now();
   const { token } = await store.login(storage, env, { ip: 'x', ...good }, start);
-  assert.equal(await store.sessionSeconds(storage, token, start + 3599_000), 1);
-  assert.equal(await store.sessionSeconds(storage, token, start + 3600_000), 0);
+  assert.equal(await store.sessionSeconds(storage, token, start + 1_209_599_000), 1);
+  assert.equal(await store.sessionSeconds(storage, token, start + 1_209_600_000), 0);
 });
 
 test('จำกัดการลองรหัสผ่าน', async () => {

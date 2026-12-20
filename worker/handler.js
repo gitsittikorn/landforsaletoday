@@ -109,7 +109,7 @@ async function route(request, env) {
   if (path === '/login') {
     if (seconds) return redirect(safeNext(url.searchParams.get('next')));
     const expired = url.searchParams.get('reason') === 'expired';
-    return loginPage(env, url, { message: expired ? 'เซสชันหมดอายุ (เข้าใช้ได้ครั้งละ 1 ชั่วโมง) กรุณาเข้าสู่ระบบใหม่' : '' });
+    return loginPage(env, url, { message: expired ? 'เซสชันหมดอายุ (เข้าใช้ได้ครั้งละ 14 วัน) กรุณาเข้าสู่ระบบใหม่' : '' });
   }
   if (!seconds) {
     const wantsPage = path === '/' || path === '/index.html';

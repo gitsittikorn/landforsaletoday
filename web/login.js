@@ -12,7 +12,7 @@
     submit: ['เข้าสู่ระบบ', '登录', 'Sign in'],
     trouble: ['เข้าใช้งานไม่ได้?', '无法登录？', 'Trouble signing in?'],
     t1: ['ใส่รหัสผิด 5 ครั้งภายใน 15 นาที ต้องรอ 15 นาที', '15 分钟内输错密码 5 次，需等待 15 分钟', '5 wrong passwords within 15 minutes means a 15-minute wait'],
-    t2: ['เข้าใช้ได้ครั้งละ 1 ชั่วโมง แล้วต้องเข้าสู่ระบบใหม่', '每次登录有效 1 小时，之后需重新登录', 'Each sign-in lasts 1 hour, then you sign in again'],
+    t2: ['เข้าใช้ได้ครั้งละ 14 วัน แล้วต้องเข้าสู่ระบบใหม่', '每次登录有效 14 天，之后需重新登录', 'Each sign-in lasts 14 days, then you sign in again'],
     t3: ['ถึงโควตาของวันนี้ (อาจเห็นหน้า error ของ Cloudflare เช่น 1027) ลองใหม่หลัง 07:00 น.', '今日额度已用完（可能看到 Cloudflare 错误页面，如 1027），请于 07:00 之后再试', 'Today’s quota is used up (you may see a Cloudflare error such as 1027). Try again after 07:00'],
     t4: ['ตรวจการเชื่อมต่ออินเทอร์เน็ต', '请检查网络连接', 'Check your internet connection'],
   };
@@ -20,7 +20,7 @@
     [/^ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง$/, '用户名或密码错误', 'Wrong username or password'],
     [/^ลองผิดหลายครั้งเกินไป กรุณารอ (\d+) นาที$/, '尝试次数过多，请等待 $1 分钟', 'Too many failed attempts. Wait $1 minute(s)'],
     [/^ระบบยังไม่ได้ตั้งรหัสผ่าน$/, '系统尚未设置密码', 'No password has been set up yet'],
-    [/^เซสชันหมดอายุ.*$/, '会话已过期（每次登录有效 1 小时），请重新登录', 'Your session expired (sign-ins last 1 hour). Please sign in again'],
+    [/^เซสชันหมดอายุ.*$/, '会话已过期（每次登录有效 14 天），请重新登录', 'Your session expired (sign-ins last 14 days). Please sign in again'],
     [/^ใช้งานถึงโควตาของวันนี้แล้ว.*$/, '今日使用额度已用完，请于 07:00 之后再试', 'Today’s quota is used up. Try again after 07:00'],
     [/^ระบบขัดข้องชั่วคราว.*$/, '系统暂时故障，请稍后再试', 'Temporary system problem. Please try again later'],
   ];

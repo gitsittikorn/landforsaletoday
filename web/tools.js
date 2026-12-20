@@ -6,7 +6,7 @@ window.LandTools = {
   init({ map, t, lang, move }) {
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = 'landmap.drawings';
-    const CACHE_KEY = 'landmap.translations';
+    const CACHE_KEY = 'landmap.translations.v2'; // เปลี่ยนเลขเมื่อพจนานุกรมเปลี่ยน ไม่ให้ใช้คำแปลเก่า
     const DRAW_MODES = ['line', 'polyline', 'text'];
     const COLOR = '#ffd54f';
     const SNAP = 10; // คลิกใกล้จุดสุดท้ายไม่เกินกี่พิกเซลถือว่าจบเส้น
@@ -380,8 +380,9 @@ window.LandTools = {
       }
     })();
     const inflight = new Map();
-    function translate(source) {
-      if (cache.has(source)) return Promise.resolve(cache.get(source));
+    // fresh: ผู้ใช้กดปุ่มแปลเอง ขอคำแปลใหม่ไม่อ่านจากแคช
+    function translate(source, fresh = false) {
+      if (!fresh && cache.has(source)) return Promise.resolve(cache.get(source));
       if (!inflight.has(source)) {
         inflight.set(source, (async () => {
           const response = await fetch('/api/translate', {
@@ -416,10 +417,21 @@ window.LandTools = {
     }
 
     // ----- หน้าต่างแก้ไขข้อความ -----
-    let editing = null; // { item, at, translated }
+    let editing = null; // { item, at, auto, basis, busy }
     const field = (l) => $('text-' + l);
+    const fieldTexts = () => Object.fromEntries(LandDraw.LANGS.map((l) => [l, field(l).value.trim()]));
+    function editorState() {
+      const busy = Boolean(editing.busy);
+      const button = $('text-translate');
+      button.disabled = busy || !field('th').value.trim();
+      button.setAttribute('aria-busy', String(busy));
+      button.querySelector('span').textContent = t(busy ? 'translating' : 'translate');
+      for (const l of ['zh', 'en']) field(l).readOnly = busy;
+      $('text-stale').hidden = busy || !LandDraw.isStale(fieldTexts(), editing.basis);
+    }
     function openEditor(item, at) {
-      editing = { item, at: item?.at ?? at, translated: {} };
+      editing = { item, at: item?.at ?? at, auto: { ...item?.auto }, basis: {} };
+      for (const l of ['zh', 'en']) editing.basis[l] = item?.src?.[l] ?? item?.text.th ?? '';
       for (const l of LandDraw.LANGS) field(l).value = item?.text[l] ?? '';
       const style = item ?? LandDraw.DEFAULT_STYLE;
       $('text-size').value = style.size;
@@ -428,44 +440,57 @@ window.LandTools = {
       $('text-opacity').value = Math.round(style.opacity * 100);
       $('text-sizing').value = item && (item.w !== undefined || item.h !== undefined) ? 'manual' : 'auto';
       $('text-error').textContent = '';
+      editorState();
       $('text-editor').showModal();
       field(lang()).focus();
+    }
+
+    field('th').addEventListener('input', editorState);
+    for (const l of ['zh', 'en']) {
+      // พิมพ์เอง = คำแปลของผู้ใช้สำหรับต้นฉบับปัจจุบัน
+      field(l).addEventListener('input', () => {
+        editing.auto[l] = false;
+        editing.basis[l] = field('th').value.trim();
+        editorState();
+      });
     }
 
     $('text-translate').addEventListener('click', async () => {
       const source = field('th').value.trim();
       if (!source) return;
       const session = editing;
-      $('text-error').textContent = t('translating');
+      session.busy = true;
+      $('text-error').textContent = '';
+      editorState();
+      const current = () => session === editing && $('text-editor').open;
       try {
-        const result = await translate(source);
-        if (session !== editing || !$('text-editor').open || field('th').value.trim() !== source) return;
-        for (const l of ['zh', 'en']) field(l).value = session.translated[l] = result[l];
-        $('text-error').textContent = '';
+        const result = await translate(source, true);
+        // ต้นฉบับถูกแก้ระหว่างรอ: ทิ้งผลนี้ ให้กดแปลใหม่
+        if (current() && field('th').value.trim() === source) {
+          for (const l of ['zh', 'en']) {
+            field(l).value = result[l];
+            session.auto[l] = true;
+            session.basis[l] = source;
+          }
+        }
       } catch {
-        if (session === editing) $('text-error').textContent = t('translateFailed');
+        if (current()) $('text-error').textContent = t('translateFailed');
+      } finally {
+        session.busy = false;
+        if (current()) editorState();
       }
     });
 
     $('text-editor').querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const { item, at, translated } = editing;
-      const text = Object.fromEntries(LandDraw.LANGS.map((l) => [l, field(l).value.trim()]));
-      if (!LandDraw.LANGS.some((l) => text[l])) {
+      const { item, at, auto, basis } = editing;
+      const typed = fieldTexts();
+      if (!LandDraw.LANGS.some((l) => typed[l])) {
         $('text-error').textContent = t('textRequired');
         return;
       }
-      const auto = {};
-      for (const l of ['zh', 'en']) {
-        auto[l] = Boolean(text[l]) && text[l] === translated[l]?.trim();
-        // คำแปลอัตโนมัติเดิมที่ไม่ได้แก้: ต้นฉบับเปลี่ยนแล้วให้แปลใหม่
-        if (!auto[l] && text[l] && item?.auto[l] && text[l] === item.text[l]) {
-          if (text.th && text.th !== item.text.th) text[l] = '';
-          else auto[l] = true;
-        }
-      }
       const next = {
-        id: item?.id ?? newId(), type: 'text', at, text, auto,
+        id: item?.id ?? newId(), type: 'text', at, ...LandDraw.settle(typed, auto, basis),
         size: Math.min(48, Math.max(10, Number($('text-size').value) || LandDraw.DEFAULT_STYLE.size)),
         color: $('text-color').value, bg: $('text-bg').value, opacity: Number($('text-opacity').value) / 100,
       };

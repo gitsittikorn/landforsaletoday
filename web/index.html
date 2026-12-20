@@ -123,11 +123,13 @@
 <dialog id="text-editor" aria-labelledby="text-editor-title">
   <h2 id="text-editor-title" data-i18n="textTitle">กล่องข้อความ</h2>
   <form method="dialog">
-    <label><span data-i18n="textTh">ข้อความภาษาไทย</span><textarea id="text-th" lang="th" rows="2" maxlength="500"></textarea></label>
+    <label><span data-i18n="textTh">ภาษาไทย (ต้นฉบับ)</span><textarea id="text-th" lang="th" rows="2" maxlength="500"></textarea></label>
+    <button type="button" id="text-translate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg><span data-i18n="translate">แปลภาษา</span></button>
+    <p id="text-stale" role="status" data-i18n="translationStale" hidden>คำแปลยังไม่อัปเดต</p>
+    <p id="text-error" role="alert"></p>
     <label><span data-i18n="textZh">ภาษาจีนตัวย่อ</span><textarea id="text-zh" lang="zh-CN" rows="2" maxlength="500"></textarea></label>
     <label><span data-i18n="textEn">ภาษาอังกฤษ</span><textarea id="text-en" lang="en" rows="2" maxlength="500"></textarea></label>
     <small data-i18n="textNote">เว้นช่องจีน/อังกฤษว่างไว้ ระบบจะแปลจากภาษาไทยให้ (ส่งข้อความไปแปลที่ Cloudflare Workers AI) แก้คำแปลเองได้</small>
-    <button type="button" id="text-translate" class="link" data-i18n="translate">แปลอัตโนมัติ</button>
     <div class="style-grid">
       <label><span data-i18n="textSize">ขนาดตัวอักษร</span><input type="number" id="text-size" min="10" max="48" step="1"></label>
       <label><span data-i18n="textColor">สีตัวอักษร</span><input type="color" id="text-color"></label>
@@ -135,7 +137,6 @@
       <label><span data-i18n="textSizing">ขนาดกล่อง</span><select id="text-sizing"><option value="auto" data-i18n="sizeAuto">ปรับตามข้อความ (Auto)</option><option value="manual" data-i18n="sizeManual">กำหนดเอง (Manual)</option></select></label>
       <label><span data-i18n="textOpacity">ความทึบของพื้นหลัง</span><input type="range" id="text-opacity" min="0" max="100" step="5"></label>
     </div>
-    <p id="text-error" role="alert"></p>
     <div class="actions">
       <button type="submit" id="text-save" data-i18n="save">บันทึก</button>
       <button type="button" id="text-cancel" data-i18n="cancel">ยกเลิก</button>

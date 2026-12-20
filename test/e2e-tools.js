@@ -138,6 +138,33 @@ module.exports = async function testTools({ page, ready, shot }) {
   await page.click('#text-save');
   await page.waitForTimeout(300);
   assert.equal(calls, 2, 'ใช้แคช');
+  // ปุ่มแปลในหน้าต่าง: เห็นผลทันที สถานะล้าสมัย บันทึกแล้วกล่องอัปเดต
+  const stale = page.locator('#text-stale');
+  await page.click('#tool-text');
+  await click(760, 330);
+  await page.locator('#text-editor[open]').waitFor();
+  assert.ok(await page.locator('#text-translate').isDisabled(), 'ยังไม่มีต้นฉบับ');
+  await page.fill('#text-th', 'ขายด่วน');
+  await page.click('#text-translate');
+  await page.waitForFunction(() => document.querySelector('#text-en').value === 'EN:ขายด่วน');
+  assert.equal(await page.inputValue('#text-zh'), '中:ขายด่วน');
+  assert.equal(await stale.isVisible(), false);
+  await page.fill('#text-th', 'ขายแล้ว');
+  assert.ok(await stale.isVisible(), 'คำแปลยังไม่อัปเดต');
+  await page.click('#text-translate');
+  await page.waitForFunction(() => document.querySelector('#text-en').value === 'EN:ขายแล้ว');
+  assert.equal(await stale.isVisible(), false);
+  fail = true;
+  await page.click('#text-translate');
+  await page.waitForFunction(() => document.querySelector('#text-error').textContent);
+  assert.ok(await page.locator('#text-translate').isEnabled(), 'ลองใหม่ได้');
+  fail = false;
+  await page.fill('#text-en', 'Sold');
+  await page.click('#text-save');
+  await page.selectOption('#lang', 'en');
+  assert.ok((await texts('.tool-text div')).includes('Sold'));
+  await page.selectOption('#lang', 'th');
+  await page.click('#tool-undo');
   // แปลไม่สำเร็จ: แสดงต้นฉบับ
   fail = true;
   await page.click('#tool-text');

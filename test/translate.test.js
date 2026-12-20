@@ -20,6 +20,24 @@ test('แปลได้เมื่อ Login แล้ว และส่งเ
   assert.deepEqual(calls[0].messages[1], { role: 'user', content: 'ทางเข้าหลัก' });
 });
 
+test('หน่วยที่ดินใช้คำตามพจนานุกรม และไม่แตะ "ไร่" "งาน" ที่ไม่ใช่หน่วย', async () => {
+  const [, { translate }] = await load();
+  const calls = [];
+  const env = ai({ zh: '面积 2 [[RAI]] 1[[NGAN]] 50 [[SQWA]]（[[SQM]]）', en: 'Area 2 [[RAI]] 1[[NGAN]], 50 [[SQWA]] ([[SQM]])' }, calls);
+  assert.deepEqual(await translate(env, 'ที่ดิน 2 ไร่ 1งาน 50 ตร.ว. (ตารางเมตร)'),
+    { zh: '面积 2 莱 1颜 50 平方哇（平方米）', en: 'Area 2 Rai 1 Ngan, 50 Sq. Wa (m²)' });
+  assert.equal(calls[0].messages[1].content, 'ที่ดิน 2 [[RAI]] 1[[NGAN]] 50 [[SQWA]] ([[SQM]])');
+
+  calls.length = 0;
+  await translate(ai({ zh: 'a', en: 'b' }, calls), 'โรงงานใกล้ไร่ข้าวโพด');
+  assert.equal(calls[0].messages[1].content, 'โรงงานใกล้ไร่ข้าวโพด');
+
+  // โมเดลทำโทเคนหาย: แปลซ้ำจากข้อความเดิม
+  calls.length = 0;
+  assert.deepEqual(await translate(ai({ zh: 'a', en: 'b' }, calls), 'ไร่ละ 2 ล้าน'), { zh: 'a', en: 'b' });
+  assert.deepEqual(calls.map((c) => c.messages[1].content), ['[[RAI]]ละ 2 ล้าน', 'ไร่ละ 2 ล้าน']);
+});
+
 test('ปฏิเสธคำขอที่ไม่ Login ต่างเว็บ ข้อความผิด หรือโมเดลตอบใช้ไม่ได้', async () => {
   const calls = [];
   const env = ai({ zh: 'a', en: 'b' }, calls);

@@ -99,7 +99,7 @@
     distance: ['{0} ม.', '{0} 米', '{0} m'],
     confirmClear: ['ลบเส้นและข้อความทั้งหมด?', '删除全部线条和文字？', 'Delete all lines and text?'],
     textTitle: ['กล่องข้อความ', '文本框', 'Text box'],
-    textTh: ['ข้อความภาษาไทย', '泰语文字', 'Thai text'],
+    textTh: ['ภาษาไทย (ต้นฉบับ)', '泰语（原文）', 'Thai (original)'],
     textZh: ['ภาษาจีนตัวย่อ', '简体中文', 'Simplified Chinese'],
     textEn: ['ภาษาอังกฤษ', '英语', 'English'],
     textNote: ['เว้นช่องจีน/อังกฤษว่างไว้ ระบบจะแปลจากภาษาไทยให้ (ส่งข้อความไปแปลที่ Cloudflare Workers AI) แก้คำแปลเองได้', '中文/英文留空时，将根据泰语自动翻译（文字会发送至 Cloudflare Workers AI），译文可手动修改。', 'Leave Chinese/English empty to translate from Thai (the text is sent to Cloudflare Workers AI). You can edit the translations.'],
@@ -108,7 +108,8 @@
     textBg: ['สีพื้นหลัง', '背景颜色', 'Background colour'],
     textOpacity: ['ความทึบของพื้นหลัง', '背景不透明度', 'Background opacity'],
     textRequired: ['กรุณาพิมพ์ข้อความอย่างน้อยหนึ่งภาษา', '请至少输入一种语言的文字', 'Type the text in at least one language'],
-    translate: ['แปลอัตโนมัติ', '自动翻译', 'Translate'],
+    translate: ['แปลภาษา', '翻译', 'Translate'],
+    translationStale: ['คำแปลยังไม่อัปเดต', '译文尚未更新', 'Translation is out of date'],
     translating: ['กำลังแปล…', '翻译中…', 'Translating…'],
     translateFailed: ['แปลไม่สำเร็จ แสดงข้อความต้นฉบับ (กรอกคำแปลเองได้)', '翻译失败，显示原文（可手动填写译文）', 'Translation failed; showing the original (you can type it yourself)'],
     save: ['บันทึก', '保存', 'Save'],
@@ -153,9 +154,9 @@
   };
   // รายการเพิ่มเติมใน "ใช้งานไม่ได้?"
   const EXTRA = [
-    [['ถูกพากลับหน้า Login', 'เข้าใช้ได้ครั้งละ 1 ชั่วโมง', 'เข้าสู่ระบบใหม่'],
-      ['被带回登录页面', '每次登录有效期为 1 小时', '重新登录'],
-      ['Sent back to the sign-in page', 'Each sign-in lasts 1 hour', 'Sign in again']],
+    [['ถูกพากลับหน้า Login', 'เข้าใช้ได้ครั้งละ 14 วัน', 'เข้าสู่ระบบใหม่'],
+      ['被带回登录页面', '每次登录有效期为 14 天', '重新登录'],
+      ['Sent back to the sign-in page', 'Each sign-in lasts 14 days', 'Sign in again']],
     [['Login ไม่ได้ชั่วคราว', 'ใส่รหัสผิด 5 ครั้งภายใน 15 นาที', 'รอ 15 นาที'],
       ['暂时无法登录', '15 分钟内密码输错 5 次', '等待 15 分钟'],
       ['Sign-in temporarily blocked', '5 wrong passwords within 15 minutes', 'Wait 15 minutes']],
