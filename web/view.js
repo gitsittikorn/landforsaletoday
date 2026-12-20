@@ -2,8 +2,8 @@
 (function (root) {
   'use strict';
   const PRESETS = [
-    { id: 'big', name: 'เฉพาะแปลงใหญ่', groups: ['A'] },
-    { id: 'small', name: 'เฉพาะแปลงเล็ก', groups: ['B'] },
+    { id: 'big', name: 'แปลงใหญ่', groups: ['A'] },
+    { id: 'small', name: 'แปลงเล็ก', groups: ['B'] },
     { id: 'sale', name: 'แปลงใหญ่ + แปลงเล็ก', groups: ['A', 'B'] },
     { id: 'all', name: 'แสดงทั้งหมด', groups: ['A', 'B', 'D', 'C'] },
   ];
