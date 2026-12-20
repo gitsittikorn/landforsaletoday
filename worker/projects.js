@@ -19,7 +19,7 @@ export async function list(storage) {
 
 export async function get(storage, id) {
   const record = await storage.get(PREFIX + id);
-  if (id === DEFAULT_ID) return { id, name: record?.name ?? DEFAULT_NAME, legacy: true };
+  if (id === DEFAULT_ID && !record?.project) return { id, name: record?.name ?? DEFAULT_NAME, legacy: true, rev: record?.rev ?? 0 };
   return record ?? null;
 }
 
@@ -29,6 +29,18 @@ export async function create(storage, name, data = {}, now = Date.now()) {
   const id = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
   await storage.put(PREFIX + id, { id, name, createdAt: now, project: data.project ?? null, assetsKey: data.assetsKey ?? null });
   return { id, name };
+}
+
+/** data = { project, assetsKey } หรือ null เพื่อกลับไปใช้ข้อมูลเดิม (เฉพาะโครงการหลัก) */
+export async function save(storage, id, rev, data, now = Date.now()) {
+  const record = await storage.get(PREFIX + id);
+  if (!record && id !== DEFAULT_ID) return null;
+  if (!data && id !== DEFAULT_ID) return null;
+  const current = record?.rev ?? 0;
+  if (rev !== current) return { conflict: true };
+  const next = { id, name: DEFAULT_NAME, createdAt: now, ...record, project: data?.project ?? null, assetsKey: data?.assetsKey ?? null, rev: current + 1 };
+  await storage.put(PREFIX + id, next);
+  return { id, name: next.name, rev: next.rev };
 }
 
 export async function rename(storage, id, name, now = Date.now()) {

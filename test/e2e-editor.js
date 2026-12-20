@@ -1,0 +1,88 @@
+'use strict';
+// แก้ไขกลุ่ม แปลง มุมมองด่วน และทางเชื่อม แล้วคืนค่าเดิม (เรียกจาก e2e.js ด้วยหน้าที่ Login แล้ว)
+const assert = require('assert');
+
+module.exports = async function testEditor({ page, ready, shot }) {
+  const BASE = new URL(page.url()).origin;
+  await page.goto(BASE + '/?preset=all');
+  await ready();
+  const snapshot = async () => ({
+    total: await page.locator('#total strong').innerText(),
+    groups: await page.locator('#groups label').allInnerTexts(),
+    presets: await page.locator('#presets button').allInnerTexts(),
+    legend: await page.locator('#legend li').allInnerTexts(),
+    fills: await page.locator('img.fill').count(),
+  });
+  const original = await snapshot();
+  const openEditor = async () => {
+    await page.click('#project-manage');
+    await page.click('#project-edit');
+  };
+  const reloaded = async (action) => {
+    await Promise.all([page.waitForEvent('load'), action()]);
+    await ready();
+  };
+
+  // ยกเลิกต้องไม่เปลี่ยนอะไร
+  await openEditor();
+  await page.click('#group-add');
+  await page.click('#editor-cancel');
+  assert.deepEqual(await snapshot(), original);
+
+  await openEditor();
+  await page.click('#group-add');
+  const added = page.locator('#editor-groups li').last();
+  await added.locator('input.group-name').fill('จอง <i>x</i>');
+  await added.locator('select').selectOption('reserved');
+  await added.locator('.editor-color input[type=checkbox]').check();
+  await added.locator('input[type=color]').fill('#ff0000');
+  await page.locator('#editor-parcels select').first().selectOption('G1');
+  await page.fill('#preset-name', 'มุมมองของฉัน');
+  await page.click('#preset-add');
+  await shot('editor');
+
+  // วาดทางเชื่อมใหม่บนแผนที่
+  await page.click('#access-draw');
+  assert.ok(await page.locator('#ring-done').isDisabled());
+  for (const [x, y] of [[700, 300], [800, 300], [800, 400]]) await page.mouse.click(x, y);
+  await page.click('#ring-done');
+  assert.ok(Number(await page.inputValue('#access-area')) > 0);
+  assert.equal(await page.locator('.leaflet-popup').count(), 0, 'ระหว่างวาดไม่เปิดข้อมูลแปลง');
+  await page.fill('#access-area', '123');
+  await reloaded(() => page.click('#editor-save'));
+
+  await page.goto(BASE + '/?preset=all');
+  await ready();
+  const edited = await snapshot();
+  assert.equal(edited.groups.length, original.groups.length + 1);
+  assert.match(edited.groups.at(-1), /จอง <i>x<\/i>[\s\S]*จองแล้ว/);
+  assert.ok(edited.presets.includes('มุมมองของฉัน'));
+  assert.equal(edited.total, original.total, 'ย้ายกลุ่มไม่ทำให้พื้นที่รวมเปลี่ยน');
+  assert.equal(edited.fills, original.fills);
+  assert.ok(edited.legend.some((text) => text.includes('จองแล้ว')));
+  // ภาพสีของแปลงที่ย้ายถูกระบายใหม่เป็นสีแดง
+  const reds = await page.locator('img.fill').evaluateAll((list) => list.filter((img) => {
+    const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) return d[i] > 250 && d[i + 1] < 5 && d[i + 2] < 5;
+    return false;
+  }).length);
+  assert.ok(reds >= 1, 'ไม่พบแปลงสีแดง');
+  await page.click('#presets button:has-text("มุมมองของฉัน")');
+  await page.check('#access');
+  assert.match(await page.locator('#access-note').innerText(), /1 งาน 23 ตารางวา/);
+  await page.selectOption('#lang', 'en');
+  assert.match(await page.locator('#groups label').last().innerText(), /Reserved/);
+  await page.selectOption('#lang', 'th');
+  await shot('edited');
+
+  // คืนค่าข้อมูลเดิม
+  await openEditor();
+  await reloaded(() => page.click('#editor-reset'));
+  await page.goto(BASE + '/?preset=all');
+  await ready();
+  assert.deepEqual(await snapshot(), original, 'คืนค่าแล้วต้องเหมือนเดิม');
+  console.log('ผ่าน: แก้ไขกลุ่ม มุมมองด่วน และทางเชื่อม');
+};

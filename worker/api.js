@@ -38,15 +38,21 @@ export async function projectApi(request, env, path, reply) {
 
   const text = await request.text();
   if (text.length > MAX_JSON) return json({ error: 'too-large' }, 413);
-  let body, name;
+  let body, name, editing;
   try {
     body = JSON.parse(text);
-    name = cleanName(body.name);
+    editing = Boolean(id) && Number.isInteger(body.rev); // บันทึกการแก้ไขข้อมูล ไม่ใช่เปลี่ยนชื่อ
+    name = editing ? null : cleanName(body.name);
     if (body.project) project.validate(body.project);
   } catch {
     return json({ error: 'invalid' }, 400);
   }
-  if (!name || (body.project && !ID.test(body.assetsKey))) return json({ error: 'invalid' }, 400);
+  if ((!name && !editing) || (body.project && !ID.test(body.assetsKey))) return json({ error: 'invalid' }, 400);
+  if (editing) {
+    const data = body.project ? { project: body.project, assetsKey: body.assetsKey } : null;
+    const saved = await store.saveProject(id, body.rev, data);
+    return saved ? json(saved, saved.conflict ? 409 : 200) : missing();
+  }
   if (id) {
     const saved = await store.renameProject(id, name);
     return saved ? json(saved) : missing();

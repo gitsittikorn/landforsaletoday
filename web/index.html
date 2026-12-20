@@ -160,6 +160,9 @@
     <button type="submit" data-i18n="create">สร้าง</button>
   </form>
   <div class="actions">
+    <button type="button" id="project-edit" data-i18n="editData">แก้ไขกลุ่ม แปลง และมุมมองด่วน</button>
+  </div>
+  <div class="actions">
     <button type="button" id="project-export" data-i18n="backup">ดาวน์โหลดไฟล์สำรอง</button>
     <button type="button" id="project-import" data-i18n="restore">กู้คืนจากไฟล์</button>
   </div>
@@ -168,6 +171,39 @@
   <p id="project-status" role="status"></p>
   <div class="actions"><button type="button" id="projects-close" data-i18n="close">ปิด</button></div>
 </dialog>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <h2 id="editor-title" data-i18n="editData">แก้ไขกลุ่ม แปลง และมุมมองด่วน</h2>
+  <h3 data-i18n="groups">กลุ่มพื้นที่</h3>
+  <ul id="editor-groups"></ul>
+  <button type="button" id="group-add" data-i18n="addGroup">เพิ่มกลุ่ม</button>
+  <h3 data-i18n="parcels">รายการแปลง</h3>
+  <ul id="editor-parcels"></ul>
+  <h3 data-i18n="presets">มุมมองด่วน</h3>
+  <ul id="editor-presets"></ul>
+  <label><span data-i18n="presetFromSelection">ชื่อมุมมองใหม่ (ใช้กลุ่มที่เลือกอยู่บนแผนที่)</span><input id="preset-name" maxlength="60"></label>
+  <div class="actions">
+    <button type="button" id="preset-add" data-i18n="addPreset">เพิ่มมุมมอง</button>
+    <button type="button" id="preset-default" data-i18n="defaultPresets">ใช้มุมมองเริ่มต้น</button>
+  </div>
+  <h3 data-i18n="access">ทางเชื่อมแปลงเล็ก</h3>
+  <div id="editor-access"></div>
+  <p id="editor-status" role="status"></p>
+  <div class="actions editor-footer">
+    <button type="button" id="editor-save" data-i18n="save">บันทึก</button>
+    <button type="button" id="editor-cancel" data-i18n="cancel">ยกเลิก</button>
+    <button type="button" id="editor-reset" data-i18n="resetData" hidden>คืนค่าข้อมูลเดิม</button>
+  </div>
+</dialog>
+
+<div id="ring-bar" hidden>
+  <p data-i18n="ringHint">คลิกบนแผนที่ทีละจุดให้ครบรอบทางเชื่อม (อย่างน้อย 3 จุด)</p>
+  <div class="actions">
+    <button type="button" id="ring-done" data-i18n="finish">เสร็จสิ้น</button>
+    <button type="button" id="ring-undo" data-i18n="undoPoint">ลบจุดล่าสุด</button>
+    <button type="button" id="ring-cancel" data-i18n="cancel">ยกเลิก</button>
+  </div>
+</div>
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/notice.js"></script>
@@ -181,6 +217,7 @@
 <script src="/view.js"></script>
 <script src="/project.js"></script>
 <script src="/sheet.js"></script>
+<script src="/editor.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

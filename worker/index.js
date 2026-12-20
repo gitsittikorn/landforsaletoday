@@ -23,6 +23,9 @@ export class AuthStore extends DurableObject {
   createProject(name, data) {
     return projects.create(this.ctx.storage, name, data);
   }
+  saveProject(id, rev, data) {
+    return projects.save(this.ctx.storage, id, rev, data);
+  }
   renameProject(id, name) {
     return projects.rename(this.ctx.storage, id, name);
   }

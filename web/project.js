@@ -7,6 +7,10 @@
   const DEED_LABEL = 'พื้นที่ตามโฉนด';
   const DEFAULT_NAME = 'โครงการปัจจุบัน';
 
+  const STATUSES = ['sale', 'reserved', 'sold', 'notForSale'];
+  // ชุดสีเดียวกับตอนระบายสีแปลง (src/export.js)
+  const COLORS = ['#f9a825', '#1e88e5', '#8e24aa', '#00acc1', '#43a047', '#e53935', '#d81b60', '#6d4c41'];
+  const UNSOLD_COLOR = '#d9d9d9';
   const empty = () => ({ project: { schema: SCHEMA, groups: [], parcels: [], splitLines: [] }, assets: { fills: {}, tiles: [] } });
 
   /** ชุดข้อมูลแผนที่เดิม (dist/data/*.json) -> โครงสร้างโครงการ โฉนดที่แบ่งขายรวมเป็นแปลงเดียวหลายส่วน */
@@ -37,15 +41,80 @@
 
   /** โครงสร้างโครงการ -> รูปแบบที่หน้าแผนที่ใช้แสดงผล */
   function toBundle(project, assets) {
+    const groups = new Map(project.groups.map((g) => [g.id, g]));
     const units = project.parcels.flatMap(({ parts, deedTenths, ...parcel }) =>
-      parts.map(({ fill, ...part }) => ({ ...parcel, ...part, ...(fill && { fill: assets.fills[fill] }) })));
+      parts.map(({ fill, ...part }) => {
+        const unit = { ...parcel, ...part, ...(fill && { fill: assets.fills[fill] }) };
+        const group = groups.get(part.group);
+        // กลุ่มที่ยังไม่เคยแก้ไข: ใช้ค่าเดิมของแปลงทุกค่า
+        if (!group?.color && !group?.status) return unit;
+        const offered = group.status ? group.status !== 'notForSale' : group.offered !== false;
+        const color = group.color ?? (!offered ? UNSOLD_COLOR
+          : part.color === UNSOLD_COLOR ? COLORS[(parcel.order - 1) % COLORS.length] : part.color);
+        // recolor = ภาพสีเดิมไม่ตรงกับสีใหม่ ให้หน้าเว็บระบายใหม่
+        return { ...unit, offered, color, ...(color !== part.color && unit.fill && { recolor: true }) };
+      }));
     return {
       groups: project.groups,
       units,
       splitLines: project.splitLines,
       tiles: assets.tiles,
       ...(project.accessLink && { accessLink: project.accessLink }),
+      ...(project.presets && { presets: project.presets }),
     };
+  }
+
+  // ----- แก้ไขกลุ่ม -----
+  /** สำเนาสำหรับแก้ไข: ทุกกลุ่มมีสถานะชัดเจน การย้ายแปลงจึงเปลี่ยนสีและการขายตามกลุ่มปลายทาง */
+  function prepareEdit(project) {
+    const draft = structuredClone(project);
+    for (const g of draft.groups) g.status ??= g.offered === false ? 'notForSale' : 'sale';
+    return draft;
+  }
+
+  /** ก่อนบันทึก: ปรับแนวแบ่ง สมาชิกเพิ่ม และมุมมองด่วนให้ตรงกับกลุ่มที่เหลือ */
+  function finishEdit(before, draft) {
+    const result = structuredClone(draft);
+    const ids = new Set(result.groups.map((g) => g.id));
+    for (const g of result.groups) g.offered = g.status !== 'notForSale';
+    for (const p of result.parcels) {
+      for (const part of p.parts) {
+        const extra = [...new Set(part.extraGroups ?? [])].filter((id) => ids.has(id) && id !== part.group);
+        if (extra.length) part.extraGroups = extra;
+        else delete part.extraGroups;
+      }
+    }
+    // แนวแบ่งอ้างถึงกลุ่มของสองส่วนในแปลงเดียวกัน
+    const taken = new Set();
+    result.splitLines = before.splitLines.map((line) => {
+      const index = before.parcels.findIndex((p, i) => !taken.has(i) && p.parts.length > 1 &&
+        line.groups.every((g) => p.parts.some((part) => part.group === g)));
+      if (index < 0) return structuredClone(line);
+      taken.add(index);
+      const { parts } = result.parcels.find((p) => p.parcelNo === before.parcels[index].parcelNo);
+      return { ...structuredClone(line), groups: [...new Set(parts.map((part) => part.group))] };
+    });
+    if (result.presets) {
+      result.presets = result.presets.map((p) => ({ ...p, groups: p.groups.filter((id) => ids.has(id)) })).filter((p) => p.groups.length);
+    }
+    return result;
+  }
+
+  const nextId = (list, prefix) => {
+    let n = 1;
+    while (list.some((item) => item.id === prefix + n)) n++;
+    return prefix + n;
+  };
+
+  /** เนื้อที่โดยประมาณของวงปิด [[lat, lon], ...] หน่วย 0.1 ตารางวา (0.4 ตร.ม.) */
+  function ringTenths(ring) {
+    const lat0 = ring[0][0];
+    const metres = ring.map(([lat, lon]) => [(lon - ring[0][1]) * 111320 * Math.cos((lat0 * Math.PI) / 180), (lat - lat0) * 110574]);
+    const twice = metres.reduce((sum, [x, y], i) => {
+      const [x2, y2] = metres[(i + 1) % metres.length];
+      return sum + x * y2 - x2 * y;
+    }, 0);
+    return Math.round(Math.abs(twice) / 2 / 0.4);
   }
 
   const fail = (message) => {
@@ -64,8 +133,14 @@
     const ids = new Set();
     for (const g of groups) {
       if (!/^[A-Z0-9_-]{1,20}$/.test(g?.id) || ids.has(g.id) || !isText(g.name)) fail('กลุ่ม');
+      if (g.color !== undefined && !isColor(g.color)) fail('สีกลุ่ม');
+      if (g.status !== undefined && !STATUSES.includes(g.status)) fail('สถานะกลุ่ม');
+      if (g.names !== undefined && !Object.values(g.names ?? { x: 0 }).every(isText)) fail('ชื่อกลุ่ม');
       ids.add(g.id);
     }
+    const { presets } = project;
+    if (presets !== undefined && !(Array.isArray(presets) && presets.every((p) => /^[A-Za-z0-9_-]{1,20}$/.test(p?.id) &&
+      (p.name === undefined || isText(p.name)) && Array.isArray(p.groups) && p.groups.every((id) => ids.has(id))))) fail('มุมมองด่วน');
     const numbers = new Set();
     for (const p of parcels) {
       if (!isText(p?.parcelNo) || numbers.has(p.parcelNo)) fail('เลขโฉนดว่างหรือซ้ำ');
@@ -75,6 +150,7 @@
       if (p.googleMapsUrl !== undefined && !/^https:\/\//.test(p.googleMapsUrl)) fail(where + ' ลิงก์');
       for (const part of p.parts) {
         if (!ids.has(part.group) || !isColor(part.color) || !isPoint(part.marker) || !isTenths(part.tenths)) fail(where);
+        if (part.extraGroups !== undefined && !(Array.isArray(part.extraGroups) && part.extraGroups.every((id) => ids.has(id)))) fail(where + ' กลุ่มเพิ่ม');
         if (!Array.isArray(part.details) || !part.details.every(([label, tenths]) => isText(label) && isTenths(tenths))) fail(where + ' รายละเอียดเนื้อที่');
       }
     }
@@ -110,7 +186,7 @@
     return data;
   }
 
-  const api = { SCHEMA, DEFAULT_ID, DEFAULT_NAME, empty, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
+  const api = { SCHEMA, DEFAULT_ID, DEFAULT_NAME, STATUSES, empty, prepareEdit, finishEdit, nextId, ringTenths, fromBundle, toBundle, validate, validateAssets, toBackup, readBackup };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandProject = api;
 })(this);

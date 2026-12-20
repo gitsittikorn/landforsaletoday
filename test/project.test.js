@@ -78,3 +78,64 @@ test('โครงการ: สร้าง เปลี่ยนชื่อ �
   assert.equal(store.cleanName('  '), null);
   assert.equal(store.cleanName('a'.repeat(81)), null);
 });
+
+test('กลุ่ม: ย้ายแปลง เปลี่ยนสี/สถานะ แนวแบ่งและมุมมองด่วนตามไป ต้นฉบับไม่ถูกแก้', () => {
+  const { prepareEdit, finishEdit, nextId } = require('../web/project');
+  const { project, assets } = fromBundle(bundle);
+  const original = structuredClone(project);
+  const draft = prepareEdit(project);
+  draft.groups.push({ id: nextId(draft.groups, 'G'), name: 'จอง', status: 'reserved', color: '#ff0000' });
+  draft.parcels[0].parts[0].group = 'G1';
+  draft.parcels[1].parts[0].extraGroups = ['G1', 'A', 'zz'];
+  draft.presets = [{ id: 'v1', name: 'ของฉัน', groups: ['G1', 'gone'] }, { id: 'v2', name: 'ว่าง', groups: ['gone'] }];
+  const saved = finishEdit(project, draft);
+  assert.deepEqual(project, original);
+  validate(saved);
+  assert.deepEqual(saved.splitLines[0].groups, ['G1', 'C']);
+  assert.deepEqual(saved.parcels[1].parts[0].extraGroups, ['G1']);
+  assert.deepEqual(saved.presets, [{ id: 'v1', name: 'ของฉัน', groups: ['G1'] }]);
+  const { units, presets } = toBundle(saved, assets);
+  assert.deepEqual([units[0].color, units[0].offered, units[0].recolor], ['#ff0000', true, true]);
+  assert.deepEqual([units[1].offered, units[1].color], [false, '#d9d9d9']);
+  assert.equal(units[2].recolor, undefined);
+  assert.equal(presets.length, 1);
+  // ย้ายส่วนที่ไม่ขายเข้ากลุ่มขาย: ได้สีตามหมายเลขแปลงแทนสีเทา
+  const grey = prepareEdit(project);
+  grey.parcels[0].parts[1].color = '#d9d9d9';
+  grey.parcels[0].parts[1].group = 'A';
+  const back = toBundle(finishEdit(project, grey), assets).units[1];
+  assert.deepEqual([back.offered, back.color], [true, '#f9a825']);
+});
+
+test('กลุ่ม: ปฏิเสธสี สถานะ และรหัสกลุ่มที่ไม่ถูกต้อง และคิดเนื้อที่วงปิด', () => {
+  const { ringTenths } = require('../web/project');
+  const bad = (change) => {
+    const { project } = fromBundle(bundle);
+    const copy = structuredClone(project);
+    change(copy);
+    assert.throws(() => validate(copy), /ไม่ถูกต้อง/);
+  };
+  bad((p) => (p.groups[0].color = 'red;x'));
+  bad((p) => (p.groups[0].status = 'other'));
+  bad((p) => (p.parcels[0].parts[0].extraGroups = ['Z']));
+  bad((p) => (p.presets = [{ id: '"><', groups: [] }]));
+  bad((p) => (p.presets = [{ id: 'v1', groups: ['Z'] }]));
+  // สี่เหลี่ยมด้านละ 40 ม. = 1,600 ตร.ม. = 4,000 หน่วย (คลาดจากเส้นโค้งโลกได้เล็กน้อย)
+  const lat = 8, dy = 40 / 110574, dx = 40 / (111320 * Math.cos((lat * Math.PI) / 180));
+  assert.equal(ringTenths([[lat, 98], [lat, 98 + dx], [lat + dy, 98 + dx], [lat + dy, 98]]), 4000);
+});
+
+test('โครงการ: บันทึกการแก้ไขตาม rev และคืนค่าข้อมูลเดิมได้', async () => {
+  const store = await import('../worker/projects.js');
+  const map = new Map();
+  const storage = { get: async (k) => map.get(k), put: async (k, v) => void map.set(k, v), list: async () => new Map() };
+  const data = { project: { a: 1 }, assetsKey: 'k' };
+  assert.equal((await store.get(storage, 'default')).rev, 0);
+  assert.equal((await store.save(storage, 'default', 0, data)).rev, 1);
+  assert.deepEqual(await store.save(storage, 'default', 0, data), { conflict: true });
+  assert.equal((await store.get(storage, 'default')).assetsKey, 'k');
+  await store.save(storage, 'default', 1, null);
+  assert.equal((await store.get(storage, 'default')).legacy, true);
+  assert.equal((await store.get(storage, 'default')).rev, 2);
+  assert.equal(await store.save(storage, 'nope', 0, data), null);
+});

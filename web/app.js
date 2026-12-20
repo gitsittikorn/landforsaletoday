@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject, LandEditor */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -86,10 +86,13 @@
     if (response?.ok) projects = await response.json();
     else if (response && response.status !== 404) await getJson('/api/projects'); // ให้ getJson แจ้งสาเหตุ
     current = projects?.find((p) => p.id === wantedId) ?? projects?.[0] ?? current;
-    if (current.id === DEFAULT_ID) return LandProject.fromBundle(await getJson('/api/data'));
+    if (!projects) return LandProject.fromBundle(await getJson('/api/data'));
     const record = await getJson('/api/projects/' + current.id);
-    if (!record.project) return LandProject.empty();
-    return { project: record.project, assets: await getJson('/api/assets/' + record.assetsKey) };
+    const { rev = 0 } = record;
+    // legacy = โครงการหลักที่ยังไม่เคยแก้ไข ใช้ข้อมูลเดิมจาก KV
+    if (record.legacy) return { rev, ...LandProject.fromBundle(await getJson('/api/data')) };
+    if (!record.project) return { rev, ...LandProject.empty() };
+    return { rev, assetsKey: record.assetsKey, project: record.project, assets: await getJson('/api/assets/' + record.assetsKey) };
   }
 
   let loaded, data;
@@ -112,10 +115,29 @@
   delete $('total').dataset.i18n; // ต่อจากนี้ยอดรวมวาดโดย render()
   // สิ่งที่จำในเบราว์เซอร์แยกตามโครงการ (โครงการเดิมใช้ชื่อคีย์เดิม)
   const storageSuffix = current.id === DEFAULT_ID ? '' : '.' + current.id;
+  // สีกลุ่มที่แก้ใหม่: ระบายภาพสีของแปลงใหม่โดยคงรูปร่างเดิม
+  await Promise.all(data.units.filter((u) => u.recolor).map(async (u) => {
+    const img = new Image();
+    img.src = u.fill.url;
+    await img.decode().catch(() => {});
+    const canvas = el('canvas', { width: img.width || 1, height: img.height || 1 });
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = u.color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    u.fill = { ...u.fill, url: canvas.toDataURL() };
+  }));
   const available = data.groups.map((g) => g.id);
   const groupName = (g) => g.names?.[lang] || g.name;
   const view = LandView.parseView(location.search, available);
   const selected = new Set(view.groups);
+  // แปลงแสดงเมื่อเลือกกลุ่มหลักหรือกลุ่มเพิ่มของมัน (ยังนับพื้นที่ครั้งเดียว)
+  const isShown = (u) => selected.has(u.group) || Boolean(u.extraGroups?.some((g) => selected.has(g)));
+  const statusOf = (id) => data.groups.find((g) => g.id === id)?.status;
+  const statusText = (id) => (['reserved', 'sold'].includes(statusOf(id)) ? t('status.' + statusOf(id)) : '');
+  const presets = data.presets ?? LandView.PRESETS;
+  const presetLabel = (p) => (data.presets && p.name ? p.name : t('preset.' + p.id));
 
   const link = data.accessLink; // ข้อมูลชุดเก่าไม่มีทางเชื่อม: ซ่อนตัวเลือก
   let access = Boolean(link) && view.access;
@@ -140,6 +162,7 @@
     for (const [label, tenths] of u.details) {
       box.append(el('div', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }));
     }
+    if (statusText(u.group)) box.append(el('div', { className: 'status', textContent: statusText(u.group) }));
     box.append(el('a', { href: u.googleMapsUrl, target: '_blank', rel: 'noopener noreferrer', textContent: 'Google Maps' }));
     return box;
   };
@@ -197,8 +220,9 @@
 
   let tools = null;
   let sheet = null;
+  let editor = null;
   map.on('click', (e) => {
-    if (tools?.drawing()) return; // คลิกเป็นของเครื่องมือวาด ไม่เปิดข้อมูลแปลง
+    if (tools?.drawing() || editor?.drawing()) return; // คลิกเป็นของเครื่องมือวาด ไม่เปิดข้อมูลแปลง
     const { lat, lng } = e.latlng;
     if (access && link.rings.some((ring) => LandView.insideRing(lat, lng, ring))) {
       L.popup().setLatLng(e.latlng).setContent(accessPopup()).openOn(map);
@@ -209,7 +233,7 @@
       return;
     }
     for (const u of units) {
-      if (!selected.has(u.group) || !u.fill || !u.mask.width) continue;
+      if (!isShown(u) || !u.fill || !u.mask.width) continue;
       const [[south, west], [north, east]] = u.fill.bounds;
       if (lat < south || lat > north || lng < west || lng > east) continue;
       const x = Math.floor(((lng - west) / (east - west)) * u.mask.width);
@@ -232,7 +256,7 @@
   function fit() {
     const bounds = L.latLngBounds([]);
     for (const u of units) {
-      if (!selected.has(u.group)) continue;
+      if (!isShown(u)) continue;
       if (u.fill) bounds.extend(u.fill.bounds);
       bounds.extend(u.marker);
     }
@@ -310,7 +334,7 @@
     merged = null;
     const chosen = shown.filter((u) => u.fill);
     if (chosen.length) {
-      const { mask, width, height, west, north, res } = mergeMasks(chosen, units.filter((u) => u.fill && !selected.has(u.group)));
+      const { mask, width, height, west, north, res } = mergeMasks(chosen, units.filter((u) => u.fill && !isShown(u)));
       const bounds = [[north - height * res, west], [north, west + width * res]];
       L.imageOverlay(toCanvas(mask, width, height, UNIFIED_COLOR).toDataURL(), bounds, { pane: 'fills', opacity: 0.45, className: 'merged' }).addTo(mergedFill);
       const rings = LandUnify.outline(mask, width, height).map((loop) =>
@@ -382,10 +406,10 @@
     await Promise.all(units.map((u) => u.loaded));
     if (mine !== measureVersion) return; // ตัวเลือกเปลี่ยนระหว่างรอ
 
-    const chosen = units.filter((u) => selected.has(u.group) && u.fill);
+    const chosen = units.filter((u) => isShown(u) && u.fill);
     const results = [];
     if (chosen.length) {
-      const grid = mergeMasks(chosen, units.filter((u) => u.fill && !selected.has(u.group)));
+      const grid = mergeMasks(chosen, units.filter((u) => u.fill && !isShown(u)));
       const { width, height, west, north, res } = grid;
       const loops = LandUnify.outline(LandUnify.dilate(grid.mask, width, height, LINE_HALF), width, height);
       for (const loop of loops) {
@@ -458,7 +482,7 @@
   function declutter() {
     leaders.clearLayers();
     if (unified) return;
-    const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order);
+    const shown = units.filter(isShown).sort((a, b) => a.order - b.order);
     const zoom = map.getZoom();
     const points = shown.map((u) => ({ ...map.project(u.marker, zoom), size: u.offered ? 22 : 18 }));
     LandView.spread(points).forEach((p, i) => {
@@ -473,7 +497,7 @@
   function render() {
     map.closePopup();
     // ผืนรวม: ซ่อนสีและหมายเลขรายแปลง
-    for (const u of units) u.group_[!unified && selected.has(u.group) ? 'addTo' : 'removeFrom'](map);
+    for (const u of units) u.group_[!unified && isShown(u) ? 'addTo' : 'removeFrom'](map);
     $('parcels').hidden = unified;
     $('unified').checked = unified;
     // แนวแบ่ง 13 ไร่: ซ่อนเมื่อผืนรวมมีทั้งส่วนเสนอขายและส่วนคงเหลือ เพราะรวมกลับเป็นแปลงเดียว
@@ -483,7 +507,7 @@
     }
 
     // เรียงตามหมายเลขแปลง (แปลงที่แบ่งขาย: ส่วนเสนอขายก่อนส่วนคงเหลือ) ไม่เรียงเลขใหม่ตามตัวกรอง
-    const shown = units.filter((u) => selected.has(u.group)).sort((a, b) => a.order - b.order || b.offered - a.offered);
+    const shown = units.filter(isShown).sort((a, b) => a.order - b.order || b.offered - a.offered);
     const sum = (list) => list.reduce((total, u) => total + u.tenths, 0);
     $('total').replaceChildren(
       el('small', { textContent: t(!units.length ? 'noParcels' : shown.length ? 'totalSelected' : 'noneSelected') }),
@@ -506,7 +530,7 @@
       ...shown.map((u) => {
         const button = el('button', { type: 'button' },
           el('span', { className: 'swatch' }),
-          el('span', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}${u.tag ? ' · ' + LandI18n.dataText(lang, u.tag) : ''}` }),
+          el('span', {}, el('b', { textContent: `${u.order}. ${t('deed', u.parcelNo)}${u.tag ? ' · ' + LandI18n.dataText(lang, u.tag) : ''}${statusText(u.group) ? ' · ' + statusText(u.group) : ''}` }),
             ...u.details.map(([label, tenths]) => el('small', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }))));
         button.querySelector('.swatch').style.background = u.color;
         button.addEventListener('click', () => {
@@ -637,10 +661,11 @@
     history.replaceState(null, '', currentQuery(false));
   }
 
-  for (const preset of LandView.PRESETS) {
-    const groups = preset.groups.filter((g) => available.includes(g));
-    if (!groups.length || (groups.length !== preset.groups.length && preset.id !== 'all')) continue;
-    const button = el('button', { type: 'button', textContent: t('preset.' + preset.id) });
+  for (const preset of presets) {
+    const all = preset.id === 'all' && !(data.presets && preset.name); // ที่ไม่ได้ตั้งชื่อเอง: รวมกลุ่มที่สร้างเพิ่มด้วย
+    const groups = all ? available : preset.groups.filter((g) => available.includes(g));
+    if (!groups.length || (!all && groups.length !== preset.groups.length)) continue;
+    const button = el('button', { type: 'button', textContent: presetLabel(preset) });
     button.dataset.groups = groups.join(',');
     button.dataset.preset = preset.id;
     button.addEventListener('click', () => select(groups));
@@ -649,13 +674,14 @@
 
   const groupLabels = [];
   for (const group of data.groups) {
-    const total = units.filter((u) => u.group === group.id).reduce((sum, u) => sum + u.tenths, 0);
+    const total = units.filter((u) => u.group === group.id || u.extraGroups?.includes(group.id)).reduce((sum, u) => sum + u.tenths, 0);
+    const sizeText = () => areaText(total) + (statusText(group.id) ? ' · ' + statusText(group.id) : '');
     const box = el('input', { type: 'checkbox', value: group.id });
     const name = el('b', { textContent: groupName(group) });
-    const size = el('small', { textContent: areaText(total) });
+    const size = el('small', { textContent: sizeText() });
     groupLabels.push(() => {
       name.textContent = groupName(group);
-      size.textContent = areaText(total);
+      size.textContent = sizeText();
     });
     box.addEventListener('change', () =>
       select(available.filter((g) => (g === group.id ? box.checked : selected.has(g))))
@@ -710,6 +736,7 @@
     const send = async (url, body) => {
       const response = await fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body) });
       if (response.status === 401) toLogin('expired');
+      if (response.status === 409) throw new Error(t('conflict'));
       if (!response.ok) throw new Error(response.status === 413 ? t('tooLarge') : t('saveFailed', response.status));
       return response.json();
     };
@@ -743,6 +770,27 @@
       e.preventDefault();
       attempt(async () => open((await send('/api/projects', { name: e.target.elements.name.value })).id));
     });
+    // ----- แก้ไขกลุ่ม แปลง มุมมองด่วน และทางเชื่อม -----
+    const store = (body) => send('/api/projects/' + current.id, { rev: loaded.rev, ...body }).then(() => location.reload());
+    editor = LandEditor.init({
+      map, t, el, project: loaded.project, defaultPresets: LandView.PRESETS,
+      selectedGroups: () => available.filter((g) => selected.has(g)),
+      groupLabel: groupName,
+      presetLabel: (p) => p.name ?? t('preset.' + p.id),
+      onDraw: () => {
+        if (tools?.drawing()) $('tool-select').click();
+        if (sheet?.active()) sheet.set('compact');
+      },
+      save: async (project) => {
+        const assetsKey = loaded.assetsKey ?? (await send('/api/assets', loaded.assets)).key;
+        await store({ project, assetsKey });
+      },
+      reset: current.id === DEFAULT_ID && loaded.assetsKey ? () => store({}) : null,
+    });
+    $('project-edit').addEventListener('click', () => {
+      $('projects').close();
+      editor.open();
+    });
     $('project-export').addEventListener('click', () => {
       const backup = LandProject.toBackup(current.name, loaded.project, loaded.assets);
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
@@ -774,7 +822,7 @@
 
   // ข้อความที่สร้างด้วยสคริปต์ (ส่วนที่อยู่ใน HTML แปลโดย translatePage)
   function translateMap() {
-    for (const button of document.querySelectorAll('#presets button')) button.textContent = t('preset.' + button.dataset.preset);
+    for (const button of document.querySelectorAll('#presets button')) button.textContent = presetLabel(presets.find((p) => p.id === button.dataset.preset));
     for (const update of groupLabels) update();
     if (projects) for (const option of $('project-select').options) {
       option.textContent = projectName(projects.find((p) => p.id === option.value));

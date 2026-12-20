@@ -171,3 +171,25 @@ footer > * { flex: 1; margin: 0; }
 .measure-label span, .leaflet-interactive.tool-label span, .movable { cursor: move; touch-action: none; }
 #measure .link { padding: 4px 0; }
 #measure .link:disabled { opacity: .45; cursor: default; }
+
+/* ----- หน้าแก้ไขกลุ่มและมุมมอง ----- */
+#editor { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 18px 20px 0; width: min(520px, calc(100vw - 24px)); max-height: 90vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }
+#editor::backdrop { background: #0a1a12aa; }
+#editor h2 { font-size: 17px; color: var(--ink); letter-spacing: 0; }
+#editor h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
+#editor ul { list-style: none; margin: 0 0 8px; padding: 0; }
+#editor li { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#editor li > b, #editor li > details, #editor li > small { grid-column: 1 / -1; font-size: 13px; }
+#editor label { display: block; font-size: 12px; min-width: 0; }
+#editor input:not([type=checkbox]):not([type=color]), #editor select { display: block; width: 100%; font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+#editor .editor-color { display: flex; align-items: center; gap: 6px; }
+#editor details label { display: flex; gap: 6px; align-items: center; min-height: 28px; }
+#editor button, #ring-bar button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+#editor button:disabled, #ring-bar button:disabled { opacity: .45; }
+#editor-access > * { margin-bottom: 8px; }
+#editor-status:empty { display: none; }
+#editor .editor-footer { position: sticky; bottom: 0; background: var(--paper); padding: 10px 0 14px; }
+#editor-save { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff; }
+#ring-bar { position: fixed; z-index: 1003; top: 12px; left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); background: var(--paper); border-radius: 10px; padding: 10px; font-size: 13px; box-shadow: 0 4px 14px #0006; }
+#ring-bar[hidden] { display: none; }
+#ring-bar p { margin: 0 0 8px; }

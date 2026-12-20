@@ -61,6 +61,7 @@ module.exports = async function testSheet({ page }) {
   assert.equal(await zoom(), map, 'ลากแผงไม่เลื่อนหรือซูมแผนที่');
 
   // ปุ่มซ่อน/แสดงเดิม และเปิดเครื่องมือแล้วแผงย่อให้
+  await phone.waitForTimeout(1500); // รอแรงเลื่อนจากการปัดหมด ไม่เช่นนั้นการแตะจะแค่หยุดการเลื่อน
   await phone.tap('#toggle');
   await settle();
   assert.equal(await level(), 'expanded');

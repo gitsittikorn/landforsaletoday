@@ -17,7 +17,8 @@
       if (!groups.length && q.get('groups').trim()) groups = null; // ค่าที่ไม่รู้จักทั้งหมด
     } else if (q.has('preset')) {
       const preset = PRESETS.find((p) => p.id === q.get('preset'));
-      if (preset) groups = preset.groups.filter((g) => available.includes(g));
+      // "แสดงทั้งหมด" รวมกลุ่มที่สร้างเพิ่มด้วย
+      if (preset) groups = preset.id === 'all' ? available : preset.groups.filter((g) => available.includes(g));
     }
     if (!groups) groups = available.includes('A') ? ['A'] : available.slice(0, 1);
 
