@@ -40,11 +40,26 @@ footer > * { flex: 1; margin: 0; }
 
 @media (max-width: 1024px) { #panel { width: 290px; } }
 @media (max-width: 700px) {
-  #panel { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: 55%; }
-  #panel.collapsed #content { display: none; }
+  /* Bottom Sheet: ความสูงตั้งจาก sheet.js ทั้งแผงเลื่อนเป็นผืนเดียว หัวแผงอยู่กับที่ */
+  #panel { display: block; top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 60%; max-height: calc(100% - env(safe-area-inset-top));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border-radius: 16px 16px 0 0; border-width: 3px 0 0;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); transition: height .28s cubic-bezier(.2, .8, .2, 1); }
+  #panel.dragging { transition: none; user-select: none; }
+  #panel[data-level="compact"] { overflow-y: hidden; }
+  #panel[data-level="full"] { z-index: 1002; }
+  #sheet-handle { display: block; position: sticky; top: 0; z-index: 2; width: 100%; height: 24px; padding: 0; border: 0; background: var(--paper); touch-action: none; }
+  #sheet-handle::before { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 999px; background: #c9c5ba; }
+  #panel header { position: sticky; top: 24px; z-index: 2; padding-top: 0; padding-bottom: 6px; background: var(--paper); touch-action: none; }
+  #panel[data-level="compact"] #total { touch-action: none; }
+  #content { overflow: visible; }
+  #panel.collapsed #content { display: block; visibility: hidden; transition: visibility 0s .28s; }
   .leaflet-control-attribution { font-size: 9px; max-width: 70vw; }
   .leaflet-bottom { display: none; }
 }
+
+#sheet-handle { display: none; }
+@media (max-width: 700px) { #sheet-handle { display: block; } }
+@media (prefers-reduced-motion: reduce) { #panel, #panel.collapsed #content { transition: none !important; } }
 
 .link { border: 0; background: none; padding: 0 16px 10px; font-size: 12px; text-decoration: underline; color: var(--muted); }
 #notice, #settings { border: 0; border-top: 3px solid var(--gold); border-radius: 14px; padding: 20px 22px; width: min(420px, calc(100vw - 32px)); max-height: 85vh; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px #0008; }

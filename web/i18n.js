@@ -10,6 +10,7 @@
     mapLabel: ['แผนที่', '地图', 'Map'],
     heading: ['แปลงที่ดิน', '土地地块', 'Land Parcels'],
     language: ['ภาษา', '语言', 'Language'],
+    sheetHandle: ['ปรับขนาดแผงข้อมูล', '调整信息面板大小', 'Resize the information panel'],
     hide: ['ซ่อน', '收起', 'Hide'],
     show: ['แสดง', '展开', 'Show'],
     loading: ['กำลังโหลด…', '加载中…', 'Loading…'],

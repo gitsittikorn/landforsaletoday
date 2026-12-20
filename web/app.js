@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove */
+/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -175,6 +175,7 @@
     el('div', { textContent: t('notForSale') }));
 
   let tools = null;
+  let sheet = null;
   map.on('click', (e) => {
     if (tools?.drawing()) return; // คลิกเป็นของเครื่องมือวาด ไม่เปิดข้อมูลแปลง
     const { lat, lng } = e.latlng;
@@ -202,7 +203,8 @@
   const panelPadding = () => {
     const panel = $('panel').getBoundingClientRect();
     return window.matchMedia('(max-width: 700px)').matches
-      ? { paddingTopLeft: [24, 24], paddingBottomRight: [24, panel.height + 24] }
+      // แผงเต็มจอไม่เหลือแผนที่ให้จัด จึงคิดไม่เกินระดับ 60%
+      ? { paddingTopLeft: [24, 24], paddingBottomRight: [24, Math.min(panel.height, window.innerHeight * 0.6) + 24] }
       : { paddingTopLeft: [panel.right + 24, 24], paddingBottomRight: [56, 40] };
   };
 
@@ -487,6 +489,7 @@
             ...u.details.map(([label, tenths]) => el('small', { textContent: `${LandI18n.dataText(lang, label)} ${areaText(tenths)}` }))));
         button.querySelector('.swatch').style.background = u.color;
         button.addEventListener('click', () => {
+          if (sheet.level() === 'full' && sheet.active()) sheet.set('expanded'); // ให้เห็นแปลงที่เลือก
           if (u.fill) map.fitBounds(u.fill.bounds, { maxZoom: 19, ...panelPadding() });
           else map.setView(u.marker, 19);
         });
@@ -654,10 +657,15 @@
     render(); // คงตำแหน่งและระดับซูมเดิม
     history.replaceState(null, '', currentQuery(false));
   });
-  $('toggle').addEventListener('click', () => {
-    const collapsed = $('panel').classList.toggle('collapsed');
+  function setCollapsed(collapsed) {
+    $('panel').classList.toggle('collapsed', collapsed);
     $('toggle').textContent = t(collapsed ? 'show' : 'hide');
     $('toggle').setAttribute('aria-expanded', String(!collapsed));
+  }
+  $('toggle').addEventListener('click', () => {
+    const collapsed = !$('panel').classList.contains('collapsed');
+    if (sheet.active()) sheet.set(collapsed ? 'compact' : 'expanded');
+    else setCollapsed(collapsed);
   });
   $('share').addEventListener('click', async () => {
     history.replaceState(null, '', currentQuery(true));
@@ -698,6 +706,8 @@
   translateMap(); // หลัง setView: ชั้นภาพถ่ายจึงลงเครดิตแล้ว เปลี่ยนภาษาได้โดยไม่ซ้ำ
   render();
   applySettings();
+  // ก่อน fit(): การจัดแผนที่ใช้ความสูงของแผง
+  sheet = LandSheet.init({ panel: $('panel'), handle: $('sheet-handle'), content: $('content'), onLevel: (level) => setCollapsed(level === 'compact') });
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();
   tools = LandTools.init({ map, t, lang: () => lang, move });
@@ -710,6 +720,8 @@
   const syncReset = () => {
     $('measure-reset').disabled = $('tool-reset').disabled = !move.size();
   };
+  // เปิดเครื่องมือบนมือถือ: ย่อแผงให้เห็นแผนที่
+  $('tools-toggle').addEventListener('click', () => sheet.active() && !$('tools-grid').hidden && sheet.set('compact'));
   move.onChange(syncReset);
   syncReset();
   $('measure-reset').addEventListener('click', resetLayout);

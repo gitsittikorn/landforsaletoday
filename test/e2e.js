@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
 const testTools = require('./e2e-tools');
 const testMove = require('./e2e-move');
 const testResize = require('./e2e-resize');
+const testSheet = require('./e2e-sheet');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8799;
@@ -352,6 +353,7 @@ async function main() {
     await testTools({ page, ready, shot });
     await testMove({ page, ready, shot });
     await testResize({ page, ready, shot });
+    await testSheet({ page });
     assert.equal(await page.getAttribute('html', 'translate'), 'no');
 
     // หมุดต้องไม่ซ้อนกัน ทั้งตอนพอดีจอและตอนซูมออก
