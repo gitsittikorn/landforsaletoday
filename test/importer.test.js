@@ -69,3 +69,12 @@ test('ไม่มีคอลัมน์เลขโฉนด: ปฏิเส
   const { errors } = check(project(), { 'แปลง': [['กลุ่ม'], ['A']] });
   assert.match(errors[0].message, /เลขโฉนด/);
 });
+
+test('นำเข้าไม่ทำให้เนื้อที่รวมของแปลงเปลี่ยน แม้ย้ายกลุ่มและเนื้อที่ในไฟล์ต่างจากโครงการ', () => {
+  const sum = (p) => p.parcels.reduce((n, x) => n + x.parts.reduce((m, part) => m + part.tenths, 0), 0);
+  const original = project();
+  const sheets = { 'แปลง': [['เลขโฉนด', 'กลุ่ม', 'ไร่'], ['1001', 'A', '99'], ['1002', 'A', '1']] };
+  const { errors, plan } = check(original, sheets);
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(sum(apply(original, plan)), sum(original));
+});

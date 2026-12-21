@@ -203,3 +203,6 @@ footer > * { flex: 1; margin: 0; }
 #publish button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
 #publish-run { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff; }
 #publish-status:empty { display: none; }
+
+.import-list { max-height: 30vh; overflow: auto; font-size: .85rem; padding-left: 1.2rem; }
+#import-errors { color: #b71c1c; }

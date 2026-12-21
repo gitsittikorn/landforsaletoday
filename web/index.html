@@ -167,6 +167,11 @@
     <button type="button" id="project-export" data-i18n="backup">ดาวน์โหลดไฟล์สำรอง</button>
     <button type="button" id="project-import" data-i18n="restore">กู้คืนจากไฟล์</button>
   </div>
+  <div class="actions">
+    <button type="button" id="project-template" data-i18n="importTemplate">ดาวน์โหลดเทมเพลต Excel</button>
+    <button type="button" id="project-sheet" data-i18n="importSheet">นำเข้าจาก Excel/CSV</button>
+  </div>
+  <input type="file" id="project-sheet-file" accept=".xlsx,.csv" hidden>
   <input type="file" id="project-file" accept=".json,application/json" hidden>
   <p><small data-i18n="backupNote">ไฟล์สำรองเป็น JSON การกู้คืนจะสร้างโครงการใหม่ ไม่เขียนทับโครงการเดิม</small></p>
   <p id="project-status" role="status"></p>
@@ -196,6 +201,18 @@
     <button type="button" id="editor-save" data-i18n="save">บันทึก</button>
     <button type="button" id="editor-cancel" data-i18n="cancel">ยกเลิก</button>
     <button type="button" id="editor-reset" data-i18n="resetData" hidden>คืนค่าข้อมูลเดิม</button>
+  </div>
+</dialog>
+
+<dialog id="import" aria-labelledby="import-title">
+  <h2 id="import-title" data-i18n="importSheet">นำเข้าจาก Excel/CSV</h2>
+  <p id="import-summary" role="status"></p>
+  <ul id="import-errors" class="import-list"></ul>
+  <ul id="import-warnings" class="import-list"></ul>
+  <p id="import-status" role="status"></p>
+  <div class="actions">
+    <button type="button" id="import-run" data-i18n="importRun" disabled>นำเข้า</button>
+    <button type="button" id="import-close" data-i18n="close">ปิด</button>
   </div>
 </dialog>
 
@@ -235,6 +252,8 @@
 <script src="/sheet.js"></script>
 <script src="/editor.js"></script>
 <script src="/publish.js"></script>
+<script src="/importer.js"></script>
+<script src="/importui.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

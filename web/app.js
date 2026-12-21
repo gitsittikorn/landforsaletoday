@@ -814,6 +814,14 @@
       },
       reset: current.id === DEFAULT_ID && loaded.assetsKey ? () => store({}) : null,
     });
+    LandImportUi.init({
+      t, el, getProject: () => loaded.project,
+      rename: (name) => send('/api/projects/' + current.id, { name }),
+      save: async (project) => {
+        const assetsKey = loaded.assetsKey ?? (await send('/api/assets', loaded.assets)).key;
+        await store({ project, assetsKey });
+      },
+    });
     $('project-edit').addEventListener('click', () => {
       $('projects').close();
       editor.open();

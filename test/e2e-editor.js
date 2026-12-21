@@ -109,6 +109,28 @@ module.exports = async function testEditor({ page, ready, shot }) {
   assert.deepEqual((await publicData()).groups, ['A']);
   await page.click('#publish-close');
 
+  // นำเข้า CSV: ไฟล์ที่มีข้อผิดพลาดต้องไม่ถูกนำเข้า ไฟล์ที่ถูกต้องเปลี่ยนราคาแปลง
+  await openEditor();
+  const deed = await page.locator('#editor-parcels [data-parcel]').first().getAttribute('data-parcel');
+  await page.click('#editor-cancel');
+  const chooseCsv = async (text) => {
+    await page.click('#project-manage');
+    await page.setInputFiles('#project-sheet-file', { name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+    await page.locator('#import[open]').waitFor();
+  };
+  await chooseCsv('เลขโฉนด,กลุ่ม,ราคาต่อไร่\n' + deed + ',ZZZ,abc\n99999999,,5\n');
+  assert.ok(await page.locator('#import-run').isDisabled());
+  const messages = await page.locator('#import-errors li').allInnerTexts();
+  assert.equal(messages.length, 3, messages.join('|'));
+  assert.ok(messages.some((m) => m.includes('แปลง แถว 3') && m.includes('99999999')));
+  await page.click('#import-close');
+  await chooseCsv('เลขโฉนด,ราคาต่อไร่\n' + deed + ',777000\n');
+  assert.ok(await page.locator('#import-run').isEnabled());
+  await reloaded(() => page.click('#import-run'));
+  await page.goto(BASE + '/?preset=all');
+  await ready();
+  assert.ok((await snapshot()).legend.some((text) => text.includes('777,000')), 'ราคาจากไฟล์ต้องแสดงในคำอธิบายสี');
+
   // คืนค่าข้อมูลเดิม
   await openEditor();
   await reloaded(() => page.click('#editor-reset'));
