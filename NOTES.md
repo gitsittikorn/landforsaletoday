@@ -4,7 +4,7 @@
 
 ## สถานะตอนนี้
 
-- **งานล่าสุด = branch `phase-5-layers`** (Phase 1-5, commit `e367f73`) เว็บ internal ที่ deploy อยู่ยังเป็น `phase-3-prices` (deploy 2026-12-20 รอผู้ใช้ลอง) ยังไม่ได้ deploy Phase 4-5 เว็บ public ยังเป็นโค้ด `main`
+- **งานล่าสุด = branch `phase-6-search`** (Phase 1-6) **deploy เว็บ internal แล้ว 2026-12-21** (version b28652e5) รอผู้ใช้ลอง Phase 4-6 เว็บ public ยังเป็นโค้ด `main`
 - **ยังไม่ได้ push และยังไม่รวมเข้า `main`** (branch ซ้อนกัน: main -> phase-1-projects -> phase-2-groups -> phase-3-prices -> phase-4-import -> phase-5-layers)
 - ทดสอบแล้วบน `phase-5-layers`: `npm test` 72 ข้อ และ `npm run test:e2e` ผ่านทั้งหมด
 - ยังไม่ได้ทดสอบ: กดค้างเปิดเมนูบนมือถือจริง/iOS (iOS ไม่ส่ง contextmenu จากการกดค้าง ใช้ปุ่ม ▲▼ ใน Layer Manager แทนได้) และการอ่านไฟล์ .xlsx ที่บันทึกจาก Excel จริง (ทดสอบกับไฟล์จากเทมเพลตของระบบเอง)
