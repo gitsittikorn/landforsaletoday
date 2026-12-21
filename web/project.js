@@ -197,6 +197,9 @@
       ids.add(g.id);
     }
     if (project.showPrice !== undefined && typeof project.showPrice !== 'boolean') fail('การแสดงราคา');
+    const { queue } = project;
+    if (queue !== undefined && !(Array.isArray(queue) && queue.length <= 500 && queue.every((q) => isText(q?.parcelNo) && isText(q.province) && isText(q.district) &&
+      ['queued', 'done', 'failed'].includes(q.status) && (q.note === undefined || isText(q.note))))) fail('คิวค้นหา');
     const { presets } = project;
     if (presets !== undefined && !(Array.isArray(presets) && presets.every((p) => /^[A-Za-z0-9_-]{1,20}$/.test(p?.id) &&
       (p.name === undefined || isText(p.name)) && Array.isArray(p.groups) && p.groups.every((id) => ids.has(id))))) fail('มุมมองด่วน');
@@ -207,9 +210,11 @@
       const where = `โฉนด ${p.parcelNo}`;
       if (!Number.isInteger(p.order) || !isTenths(p.deedTenths) || !Array.isArray(p.parts) || !p.parts.length) fail(where);
       if (p.googleMapsUrl !== undefined && !/^https:\/\//.test(p.googleMapsUrl)) fail(where + ' ลิงก์');
+      if (p.source !== undefined && !['landsmaps', 'manual'].includes(p.source)) fail(where + ' แหล่งข้อมูล');
       for (const part of p.parts) {
         if (!ids.has(part.group) || !isColor(part.color) || !isPoint(part.marker) || !isTenths(part.tenths)) fail(where);
         if (part.price !== undefined && !isPrice(part.price)) fail(where + ' ราคา');
+        if (part.boundary !== undefined && !(Array.isArray(part.boundary) && part.boundary.length >= 3 && part.boundary.length <= 500 && part.boundary.every(isPoint))) fail(where + ' ขอบเขต');
         if (part.saleTenths !== undefined && !(isTenths(part.saleTenths) && part.saleTenths <= part.tenths)) fail(where + ' เนื้อที่เสนอขาย');
         if (part.extraGroups !== undefined && !(Array.isArray(part.extraGroups) && part.extraGroups.every((id) => ids.has(id)))) fail(where + ' กลุ่มเพิ่ม');
         if (!Array.isArray(part.details) || !part.details.every(([label, tenths]) => isText(label) && isTenths(tenths))) fail(where + ' รายละเอียดเนื้อที่');

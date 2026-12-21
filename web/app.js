@@ -202,6 +202,10 @@
   const units = data.units.map((u) => {
     const layers = [];
     if (u.fill) layers.push(L.imageOverlay(u.fill.url, u.fill.bounds, { pane: 'fills', className: 'fill' }));
+    // แปลงที่เพิ่มในเว็บไม่มีภาพสี: วาดจากขอบเขตที่ผู้ใช้กรอกหรือที่ได้รับจริง (ไม่มีขอบเขตก็แสดงเฉพาะหมุด)
+    else if (u.boundary) {
+      layers.push(L.polygon(u.boundary, { pane: 'fills', color: u.color, weight: 2, fillColor: u.color, fillOpacity: u.offered ? 0.45 : 0.25, interactive: false, className: 'boundary' }));
+    }
     const marker = L.marker(u.marker, {
       title: t('deed', u.parcelNo),
       icon: L.divIcon({
@@ -244,6 +248,7 @@
     el('div', { textContent: t('notForSale') }));
 
   let tools = null;
+  let collectUi = null;
   let sheet = null;
   let editor = null;
   map.on('click', (e) => {
@@ -827,6 +832,13 @@
         await store({ project, assetsKey });
       },
     });
+    collectUi = LandCollectUi.init({
+      t, el, lang: () => lang, getProject: () => loaded.project,
+      save: async (project) => {
+        const assetsKey = loaded.assetsKey ?? (await send('/api/assets', loaded.assets)).key;
+        await store({ project, assetsKey });
+      },
+    });
     $('project-edit').addEventListener('click', () => {
       $('projects').close();
       editor.open();
@@ -895,6 +907,7 @@
     translateMap();
     render();
     tools.refresh();
+    collectUi?.refresh();
   };
   if (projects) setupProjects();
   if (data.units.length) map.setView(data.units[0].marker, 17);

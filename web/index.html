@@ -178,6 +178,10 @@
     <button type="button" id="project-template" data-i18n="importTemplate">ดาวน์โหลดเทมเพลต Excel</button>
     <button type="button" id="project-sheet" data-i18n="importSheet">นำเข้าจาก Excel/CSV</button>
   </div>
+  <div class="actions">
+    <button type="button" id="project-collect" data-i18n="collectOpen">ค้นหาแปลงจาก LandsMaps และข้อจำกัด</button>
+    <button type="button" id="project-limits" data-i18n="limitsOpen">ข้อจำกัดและข้อควรรู้</button>
+  </div>
   <input type="file" id="project-sheet-file" accept=".xlsx,.csv" hidden>
   <input type="file" id="project-file" accept=".json,application/json" hidden>
   <p><small data-i18n="backupNote">ไฟล์สำรองเป็น JSON การกู้คืนจะสร้างโครงการใหม่ ไม่เขียนทับโครงการเดิม</small></p>
@@ -223,6 +227,85 @@
   </div>
 </dialog>
 
+<dialog id="collect" aria-labelledby="collect-title">
+  <h2 id="collect-title" data-i18n="collectTitle">ค้นหาแปลงและข้อจำกัด</h2>
+  <div id="collect-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="queue" data-i18n="tabQueue">คิวค้นหา</button>
+    <button type="button" role="tab" data-tab="results" data-i18n="tabResults">นำผลเข้า</button>
+    <button type="button" role="tab" data-tab="manual" data-i18n="tabManual">กรอกเอง</button>
+    <button type="button" role="tab" data-tab="check" data-i18n="tabCheck">ตรวจเนื้อที่</button>
+    <button type="button" role="tab" data-tab="limits" data-i18n="tabLimits">ข้อจำกัด</button>
+  </div>
+
+  <section role="tabpanel" data-panel="queue">
+    <p data-i18n="queueIntro">ขั้นตอนการค้นหาแปลงใหม่ (เว็บค้นหา LandsMaps เองไม่ได้ ต้องใช้ตัวเก็บข้อมูลบนเครื่องของคุณ)</p>
+    <ol class="steps">
+      <li data-i18n="queueStep1">เพิ่มเลขโฉนดเข้าคิว แล้วดาวน์โหลดไฟล์คิว</li>
+      <li data-i18n="queueStep2">บนเครื่องของคุณรัน npm run collect:queue -- ไฟล์คิว.json แล้ว Login LandsMaps เอง (ยืนยันผ่านแอป ThaID)</li>
+      <li data-i18n="queueStep3">นำไฟล์ landmap-results.json ที่ได้มาใส่ในแท็บ "นำผลเข้า"</li>
+    </ol>
+    <form id="queue-form">
+      <div class="row2">
+        <label><span data-i18n="queueProvince">จังหวัด</span><input name="province" maxlength="60" required></label>
+        <label><span data-i18n="queueDistrict">อำเภอ</span><input name="district" maxlength="60" required></label>
+      </div>
+      <label><span data-i18n="queueDeeds">เลขโฉนด (หลายรายการคั่นด้วยบรรทัดใหม่ หรือ ,)</span><textarea name="deeds" rows="3" required></textarea></label>
+      <div class="actions"><button type="submit" data-i18n="queueAdd">เพิ่มเข้าคิว</button></div>
+    </form>
+    <ul id="queue-list" class="collect-list"></ul>
+    <div class="actions">
+      <button type="button" id="queue-download" data-i18n="queueDownload">ดาวน์โหลดไฟล์คิว</button>
+      <button type="button" id="queue-clear" data-i18n="queueClear">ลบรายการที่เสร็จแล้ว</button>
+    </div>
+  </section>
+
+  <section role="tabpanel" data-panel="results" hidden>
+    <p data-i18n="resultsIntro">เลือกกลุ่มที่แปลงใหม่จะอยู่ แล้วเลือกไฟล์ผลลัพธ์จากตัวเก็บข้อมูล ระบบจะเพิ่มเฉพาะแปลงที่ยังไม่มีในโครงการ</p>
+    <label><span data-i18n="resultsGroup">กลุ่มปลายทาง</span><select id="results-group"></select></label>
+    <div class="actions"><button type="button" id="results-pick" data-i18n="resultsFile">เลือกไฟล์ผลลัพธ์</button></div>
+    <input type="file" id="results-file" accept=".json,application/json" hidden>
+    <p id="results-summary" role="status"></p>
+    <div id="results-lists"></div>
+    <div class="actions"><button type="button" id="results-run" data-i18n="resultsRun" disabled>เพิ่มแปลงเข้าโครงการ</button></div>
+  </section>
+
+  <section role="tabpanel" data-panel="manual" hidden>
+    <p data-i18n="manualIntro">กรอกค่าจริงจากโฉนดหรือ LandsMaps ระบบไม่เดาพิกัดหรือเนื้อที่ให้ ขอบเขตแปลงไม่บังคับ</p>
+    <form id="manual-form">
+      <div class="row2">
+        <label><span data-i18n="deedNo">เลขโฉนด</span><input name="parcelNo" maxlength="20" required></label>
+        <label><span data-i18n="manualSubdistrict">ตำบล</span><input name="subdistrict" maxlength="60"></label>
+      </div>
+      <div class="row2">
+        <label><span data-i18n="manualLat">ละติจูด</span><input name="lat" inputmode="decimal" required></label>
+        <label><span data-i18n="manualLon">ลองจิจูด</span><input name="lon" inputmode="decimal" required></label>
+      </div>
+      <div class="row3">
+        <label><span id="manual-rai"></span><input name="rai" inputmode="numeric"></label>
+        <label><span id="manual-ngan"></span><input name="ngan" inputmode="numeric"></label>
+        <label><span id="manual-wa"></span><input name="wa" inputmode="decimal"></label>
+      </div>
+      <label><span data-i18n="resultsGroup">กลุ่มปลายทาง</span><select name="groupId" id="manual-group"></select></label>
+      <label><span data-i18n="manualBoundary">ขอบเขตแปลง (ไม่บังคับ) บรรทัดละจุด "ละติจูด,ลองจิจูด" อย่างน้อย 3 จุด</span><textarea name="boundary" rows="4" spellcheck="false"></textarea></label>
+      <div class="actions"><button type="submit" data-i18n="manualSave">เพิ่มแปลง</button></div>
+    </form>
+  </section>
+
+  <section role="tabpanel" data-panel="check" hidden>
+    <p id="check-intro"></p>
+    <div id="check-body"></div>
+  </section>
+
+  <section role="tabpanel" data-panel="limits" hidden>
+    <p data-i18n="limitsIntro">อ่านก่อนใช้งานส่วนค้นหาและนำเข้าข้อมูล แบ่งเป็นกลุ่มตามเรื่อง</p>
+    <div id="limits-body"></div>
+  </section>
+
+  <ul id="collect-errors" class="import-list"></ul>
+  <p id="collect-status" role="status"></p>
+  <div class="actions"><button type="button" id="collect-close" data-i18n="close">ปิด</button></div>
+</dialog>
+
 <dialog id="publish" aria-labelledby="publish-title">
   <h2 id="publish-title" data-i18n="publish">เผยแพร่ไปเว็บสาธารณะ</h2>
   <p><small data-i18n="publishHint">เลือกกลุ่มที่คนภายนอกจะเห็น ข้อมูลบนเว็บสาธารณะจะถูกแทนที่ด้วยโครงการที่เปิดอยู่</small></p>
@@ -263,6 +346,8 @@
 <script src="/layers.js"></script>
 <script src="/layerui.js"></script>
 <script src="/importui.js"></script>
+<script src="/collect.js"></script>
+<script src="/collectui.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

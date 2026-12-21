@@ -1,6 +1,7 @@
 'use strict';
 // แก้ไขกลุ่ม แปลง มุมมองด่วน และทางเชื่อม แล้วคืนค่าเดิม (เรียกจาก e2e.js ด้วยหน้าที่ Login แล้ว)
 const assert = require('assert');
+const testCollect = require('./e2e-collect');
 
 module.exports = async function testEditor({ page, ready, shot }) {
   const BASE = new URL(page.url()).origin;
@@ -130,6 +131,8 @@ module.exports = async function testEditor({ page, ready, shot }) {
   await page.goto(BASE + '/?preset=all');
   await ready();
   assert.ok((await snapshot()).legend.some((text) => text.includes('777,000')), 'ราคาจากไฟล์ต้องแสดงในคำอธิบายสี');
+
+  await testCollect({ page, ready, shot });
 
   // คืนค่าข้อมูลเดิม
   await openEditor();

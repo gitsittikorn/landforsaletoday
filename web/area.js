@@ -67,7 +67,7 @@
     (out, area) => out.slice(0, area.start) + area.words + suffixFor(area.meters, lang) + out.slice(area.end), text);
   const stripSquare = (text) => text.replace(new RegExp(SQUARE, 'g'), '');
 
-  const api = { findAreas, renderArea, annotate, stripSquare, formatArea, squareSuffix, describeArea, tenthsFromSquareMeters, squareMeters };
+  const api = { UNITS, findAreas, renderArea, annotate, stripSquare, formatArea, squareSuffix, describeArea, tenthsFromSquareMeters, squareMeters };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LandArea = api;
 })(this);
