@@ -12,6 +12,7 @@ const testMove = require('./e2e-move');
 const testResize = require('./e2e-resize');
 const testSheet = require('./e2e-sheet');
 const testEditor = require('./e2e-editor');
+const testLayers = require('./e2e-layers');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8799;
@@ -352,6 +353,7 @@ async function main() {
     console.log('ผ่าน: 3 ภาษา');
 
     await testTools({ page, ready, shot });
+    await testLayers({ page, ready, shot });
     await testMove({ page, ready, shot });
     await testResize({ page, ready, shot });
     await testSheet({ page });

@@ -1,5 +1,5 @@
 'use strict';
-/* global L, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject, LandEditor, LandPublish */
+/* global L, LandLayers, LandLayerUi, LandArea, LandView, LandNotice, LandUnify, LandI18n, LandMeasure, LandTools, LandMove, LandSheet, LandProject, LandEditor, LandPublish */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
@@ -413,10 +413,12 @@
 
   // ----- เส้นบอกระยะ: วัดจากเส้นรอบพื้นที่ที่เลือก (Polygon พิกัดจริงที่สกัดจากภาพเส้นแปลง) -----
   const MEASURE_COLORS = { north: '#1565c0', south: '#c62828', east: '#ef6c00', west: '#6a1b9a', width: '#00838f', length: '#111111' };
+  const MEASURE_ORDER = ['north', 'south', 'east', 'west', 'width', 'length'];
   const LINE_HALF = 2; // ขยายถึงกึ่งกลางเส้นแปลง (พิกเซล)
   const measuring = new Set();
   const measureLayer = L.layerGroup().addTo(map);
   const move = LandMove.init(map, L, storageSuffix); // ตำแหน่งป้ายและเส้นที่ผู้ใช้จัดเอง
+  const layers = LandLayers.init(map, L, storageSuffix); // ลำดับซ้อนทับ ซ่อน และล็อกวัตถุทุกประเภท
   let measureVersion = 0;
 
   async function renderMeasure() {
@@ -424,6 +426,7 @@
     measureLayer.clearLayers();
     window.landMeasure = null;
     if (!measuring.size) {
+      layers.set('measure', []);
       delete document.body.dataset.measure;
       return;
     }
@@ -451,7 +454,7 @@
       // ป้ายของเส้น: ลากแยกได้ และเลื่อนตามเมื่อลากเส้น
       const label = (key, kind, meters, anchor) =>
         move.label({
-          group: measureLayer, key: key + ':label', anchor: () => LandMove.shift(anchor, move.offset(key)), zIndexOffset: 1000,
+          group: measureLayer, pane: layers.pane('measure:' + kind), key: key + ':label', anchor: () => LandMove.shift(anchor, move.offset(key)), zIndexOffset: 1000,
           icon: L.divIcon({ className: 'measure-label', iconSize: [0, 0],
             html: `<span data-kind="${kind}" style="border-color:${MEASURE_COLORS[kind]}">${t('short.' + kind)} ${t('meters', number(Math.round(meters)))}</span>` }),
         });
@@ -461,12 +464,13 @@
         const key = keyOfMeasure(side);
         let text = null;
         move.bar({
-          group: measureLayer, key, ties: [[at, at]], onUpdate: () => text?.update(),
+          group: measureLayer, pane: layers.pane('measure:' + side), key, ties: [[at, at]], onUpdate: () => text?.update(),
           lines: [{ points: edges, options: { color: MEASURE_COLORS[side], weight: 5, className: 'measure-' + side } }],
         });
         text = label(key, side, meters, at);
       }
-      for (const kind of ['width', 'length']) {
+      // ความยาวก่อน: ความกว้างจึงอยู่หน้าตั้งต้น ป้ายความกว้างอยู่จุดที่เส้นตัดกัน ต้องไม่ถูกเส้นความยาวบัง
+      for (const kind of ['length', 'width']) {
         if (!measuring.has(kind)) continue;
         const { line: [a, b], guides, meters } = result[kind];
         const key = keyOfMeasure(kind);
@@ -480,7 +484,7 @@
         const ends = [];
         let text = null;
         move.bar({
-          group: measureLayer, key,
+          group: measureLayer, pane: layers.pane('measure:' + kind), key,
           // ความยาวมีเส้นโยงไปปลายแปลงอยู่แล้ว ความกว้างโยงกลับจุดเดิมเมื่อถูกเลื่อน
           ties: guides ? guides.map(([end, corner]) => [corner, end]) : [[a, a], [b, b]],
           onUpdate: () => {
@@ -493,11 +497,12 @@
           ],
         });
         for (const end of [a, b]) {
-          ends.push(L.circleMarker(LandMove.shift(end, move.offset(key)), { radius: 4, color: '#fff', weight: 2, fillColor: MEASURE_COLORS[kind], fillOpacity: 1, interactive: false }).addTo(measureLayer));
+          ends.push(L.circleMarker(LandMove.shift(end, move.offset(key)), { pane: layers.pane('measure:' + kind), radius: 4, color: '#fff', weight: 2, fillColor: MEASURE_COLORS[kind], fillOpacity: 1, interactive: false }).addTo(measureLayer));
         }
         text = label(key, kind, meters, [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at]);
       }
     });
+    layers.set('measure', [...MEASURE_ORDER].filter((kind) => measuring.has(kind) && results.some((r) => (r.sides[kind]?.label ?? r[kind]))).map((kind) => ({ id: 'measure:' + kind, name: t('layer.measure', t('short.' + kind)) })));
     window.landMeasure = results;
     document.body.dataset.measure = 'ready';
   }
@@ -902,7 +907,8 @@
   sheet = LandSheet.init({ panel: $('panel'), handle: $('sheet-handle'), content: $('content'), onLevel: (level) => setCollapsed(level === 'compact') });
   if (view.center) map.setView(view.center, view.zoom, { animate: false });
   else fit();
-  tools = LandTools.init({ map, t, lang: () => lang, move, storageSuffix });
+  tools = LandTools.init({ map, t, lang: () => lang, move, layers, storageSuffix });
+  LandLayerUi.init({ map, t, el, layers, choose: (id) => tools.choose(id.replace(/^item:/, '')) });
   // คืนค่าตำแหน่งเริ่มต้นของป้ายและเส้นบอกระยะทั้งหมด (ไม่ลบรายการที่วาด)
   const resetLayout = () => {
     move.reset();

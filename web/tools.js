@@ -3,7 +3,7 @@
 'use strict';
 /* global L, LandArea, LandDraw, LandMove */
 window.LandTools = {
-  init({ map, t, lang, move, storageSuffix = '' }) {
+  init({ map, t, lang, move, layers, storageSuffix = '' }) {
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = 'landmap.drawings' + storageSuffix;
     const CACHE_KEY = 'landmap.translations.v2'; // เปลี่ยนเลขเมื่อพจนานุกรมเปลี่ยน ไม่ให้ใช้คำแปลเก่า
@@ -65,7 +65,8 @@ window.LandTools = {
      * points คือจุดวัดจริงเสมอ ส่วนที่แสดงอาจถูกเลื่อนตามที่ผู้ใช้จัด ตัวเลขคิดจากจุดจริง
      */
     function drawLine(item, group) {
-      const options = { pane: 'tools', interactive: false };
+      const own = item.draft ? null : layers.pane('item:' + item.id); // ชั้นของวัตถุนี้ในลำดับซ้อนทับ
+      const options = { pane: own ?? 'tools', interactive: false };
       const barKey = `draw:${item.id}:bar`;
       const real = L.polyline([], { ...options, color: '#fff', weight: 1.5, dashArray: '3 4', className: 'tool-real' }).addTo(group);
       const casing = L.polyline([], { ...options, color: '#111', weight: 6, className: 'tool-casing' }).addTo(group);
@@ -75,10 +76,10 @@ window.LandTools = {
       let shown = points;
       let hit = null;
       // ลากจัดตำแหน่งได้เฉพาะโหมดเลือก (เหมือนกล่องข้อความ) โหมดอื่นคลิกข้อมูลแปลงได้ตามเดิม
-      const editable = mode === 'select' && !item.draft;
+      const editable = mode === 'select' && !item.draft && !layers.isLocked('item:' + item.id);
       if (editable) {
         // เส้นโปร่งใสหนา: แตะเลือกและลากจัดตำแหน่งได้ง่ายบนมือถือ
-        hit = L.polyline([], { pane: 'tools', weight: 18, opacity: 0, className: 'tool-hit', bubblingMouseEvents: false }).addTo(group);
+        hit = L.polyline([], { pane: own, weight: 18, opacity: 0, className: 'tool-hit', bubblingMouseEvents: false }).addTo(group);
         hit.on('click', () => select(item.id));
         parts.push(hit);
       }
@@ -89,7 +90,7 @@ window.LandTools = {
         if (span) span.textContent = value;
       };
       function labelAt(kind, key, anchor) {
-        if (!item.draft) return move.label({ group, key, anchor, pane: 'toolLabels', icon: icon(kind), movable: editable });
+        if (!item.draft) return move.label({ group, key, anchor, pane: own, icon: icon(kind), movable: editable });
         const marker = L.marker(anchor(), { pane: 'toolLabels', interactive: false, keyboard: false, icon: icon(kind) }).addTo(group);
         return { marker, update: () => marker.setLatLng(anchor()), remove: () => marker.remove() };
       }
@@ -231,9 +232,10 @@ window.LandTools = {
       Object.assign(box.style, { fontSize: item.size + 'px', color: item.color, background: `rgba(${rgb}, ${item.opacity})` });
       sizeBox(box, item.w, item.h);
       boxes.set(item.id, box);
-      const movable = mode === 'select';
+      const locked = layers.isLocked('item:' + item.id);
+      const movable = mode === 'select' && !locked;
       const marker = L.marker(item.at, {
-        pane: 'toolText', draggable: movable, interactive: movable, keyboard: false, bubblingMouseEvents: false,
+        pane: layers.pane('item:' + item.id), draggable: movable, interactive: movable, keyboard: false, bubblingMouseEvents: false,
         icon: L.divIcon({ className: 'tool-text' + (selected === item.id ? ' selected' : ''), iconSize: [0, 0], html: box }),
       }).addTo(layer);
       marker.on('click', () => (selected === item.id ? openEditor(item) : select(item.id)));
@@ -243,13 +245,16 @@ window.LandTools = {
         replace({ ...item, at: [lat, lng] });
       });
       if (movable && selected === item.id) resizeHandles(item, box, marker);
+      if (locked) marker.options.interactive = false;
     }
 
+    const nameOf = (item) => (item.type === 'text' ? LandDraw.textFor(item, lang()).replace(/\s+/g, ' ').slice(0, 24) : t(item.type === 'line' ? 'layer.line' : 'layer.polyline'));
     function render() {
       layer.clearLayers();
       boxes.clear();
       if (selected && !find(selected)) selected = null;
       const current = selected && find(selected);
+      layers.set('tools', history.items().map((item) => ({ id: 'item:' + item.id, name: nameOf(item) })));
       if (!current || current.type === 'text' || vertex >= (current.points?.length ?? 0)) vertex = null;
       if (visible) {
         for (const item of history.items()) {
@@ -260,7 +265,7 @@ window.LandTools = {
           const shape = drawLine(item, layer);
           shape.update(item.points);
           shape.movable();
-          if (mode === 'select' && item.id === selected) drawHandles(item, shape.update);
+          if (mode === 'select' && item.id === selected && !layers.isLocked('item:' + item.id)) drawHandles(item, shape.update);
         }
       }
       if (draft.length) {
@@ -330,7 +335,7 @@ window.LandTools = {
     }
 
     function removeSelected() {
-      if (!selected) return;
+      if (!selected || layers.isLocked('item:' + selected)) return;
       const id = selected;
       selected = null;
       commit(history.items().filter((item) => item.id !== id));
@@ -561,9 +566,23 @@ window.LandTools = {
       else if ((key === 'delete' || key === 'backspace') && mode === 'select') removeSelected();
     });
 
+    layers.onState(() => render());
     $('tools').hidden = false;
     render();
     return {
+      /** เลือกวัตถุจาก Layer Manager */
+      choose(id) {
+        if (!find(id)) return false;
+        if (!visible) {
+          visible = true;
+          save();
+        }
+        $('tools-grid').hidden = false;
+        $('tools-toggle').setAttribute('aria-expanded', 'true');
+        if (mode !== 'select') setMode('select');
+        select(id);
+        return true;
+      },
       drawing: () => DRAW_MODES.includes(mode),
       refresh() {
         status('');

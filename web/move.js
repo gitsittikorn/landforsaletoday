@@ -98,7 +98,7 @@
      * ป้ายที่ลากได้ อยู่ที่ anchor() บวกระยะเลื่อนของตัวเอง มีเส้นประโยงกลับเมื่อย้ายออกมา
      */
     function label({ group, key, anchor, icon, pane = 'markerPane', zIndexOffset = 0, movable = true }) {
-      const leader = tie(group, pane === 'markerPane' ? 'overlayPane' : 'tools');
+      const leader = tie(group, pane === 'markerPane' ? 'overlayPane' : pane);
       const marker = L.marker(anchor(), { pane, icon, zIndexOffset, draggable: movable, interactive: movable, keyboard: false, riseOnHover: true }).addTo(group);
       const lead = () => leader.setLatLngs(store.get(key) ? [anchor(), shift(anchor(), store.get(key))] : []);
       const update = () => {
@@ -120,10 +120,11 @@
      * lines: [{ points, options }] เส้นที่เลื่อนตาม (เส้นแรกใช้เป็นพื้นที่ลาก)
      * ties: [[จุดจริง, จุดบนเส้น]] เส้นประจากจุดจริงไปยังจุดบนเส้นที่เลื่อนแล้ว
      */
-    function bar({ group, key, lines, ties = [], onUpdate }) {
-      const layers = lines.map(({ options }) => L.polyline([], { interactive: false, ...options }).addTo(group));
-      const hit = L.polyline([], { weight: 18, opacity: 0, className: 'measure-hit' }).addTo(group);
-      const leaders = tie(group, 'overlayPane');
+    function bar({ group, key, lines, ties = [], onUpdate, pane }) {
+      const where = pane ? { pane } : {};
+      const layers = lines.map(({ options }) => L.polyline([], { interactive: false, ...where, ...options }).addTo(group));
+      const hit = L.polyline([], { weight: 18, opacity: 0, className: 'measure-hit', ...where }).addTo(group);
+      const leaders = tie(group, pane ?? 'overlayPane');
       const update = () => {
         const offset = store.get(key);
         layers.forEach((layer, i) => layer.setLatLngs(shiftAll(lines[i].points, offset)));

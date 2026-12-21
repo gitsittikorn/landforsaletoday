@@ -58,10 +58,10 @@ module.exports = async function testMove({ page, ready, shot }) {
   }
   // ลากเส้น: เส้นและป้ายไปด้วยกัน แผนที่ไม่เลื่อน และไม่เปิดข้อมูลแปลง
   assert.equal(await page.locator('path.measure-hit').count(), 6);
-  for (const [kind, index] of [['north', 0], ['length', 5]]) {
+  for (const [kind, index] of [['north', 0], ['length', 0]]) {
     const label = page.locator(`.measure-label span[data-kind=${kind}]`);
     const before = await center(label);
-    await dragFrom(await onPath(page, 'path.measure-hit', index), -40, 60);
+    await dragFrom(await onPath(page, `.leaflet-pane[data-layer="measure:${kind}"] path.measure-hit`, index), -40, 60);
     await moved(label, before, -40, 60, 'เส้น ' + kind);
   }
   assert.equal(await view(), mapAt, 'ลากป้าย/เส้นแล้วแผนที่ต้องไม่เลื่อน');
