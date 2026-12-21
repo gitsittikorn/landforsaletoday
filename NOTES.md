@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **งานล่าสุด = branch `phase-6-search`** (Phase 1-6) **deploy เว็บ internal แล้ว 2026-12-21** (version b28652e5) รอผู้ใช้ลอง Phase 4-6 **deploy เว็บ public แล้ว 2026-12-21** (version 008a90d9, โค้ด phase-6-search) ข้อมูลบน public ยังเป็นชุดเดิมจนกว่าจะกด "เผยแพร่"
-- **ยังไม่ได้ push และยังไม่รวมเข้า `main`** (branch ซ้อนกัน: main -> phase-1-projects -> phase-2-groups -> phase-3-prices -> phase-4-import -> phase-5-layers)
+- **รวมเข้า `main` และ push แล้ว 2026-12-21** (fast-forward จาก `phase-6-search`) branch phase-1 ถึง phase-6 เก็บไว้เป็นจุดย้อนกลับ
 - ทดสอบแล้วบน `phase-5-layers`: `npm test` 72 ข้อ และ `npm run test:e2e` ผ่านทั้งหมด
 - ยังไม่ได้ทดสอบ: กดค้างเปิดเมนูบนมือถือจริง/iOS (iOS ไม่ส่ง contextmenu จากการกดค้าง ใช้ปุ่ม ▲▼ ใน Layer Manager แทนได้) และการอ่านไฟล์ .xlsx ที่บันทึกจาก Excel จริง (ทดสอบกับไฟล์จากเทมเพลตของระบบเอง)
 - ปุ่ม "เผยแพร่" เขียน KV ของเว็บ public จริง (ชุดก่อนหน้าเก็บใน `data-previous` หรืออัปใหม่ด้วย `npm run data:upload:public`)
@@ -14,10 +14,10 @@
 ## ขั้นต่อไป (ผู้ใช้สั่งพักงานหลังจบ Phase 3)
 
 1. ก่อนทำต่อ: ถามผลการลอง Phase 1-3 บนเว็บ internal และเช็ก `git log main` ว่ามีงานใหม่ไหม ถ้ามีให้ merge เข้า `phase-3-prices` ก่อน (ฟีเจอร์ของ `main` ต้องใช้ได้ครบ ถ้าชนกันให้แก้ฝั่ง Phase)
-2. Phase 1-6 เสร็จแล้ว ถัดไปคือตัดสินใจเรื่อง deploy internal/public, รวมเข้า `main` และ push (รอผู้ใช้สั่ง) และลองใช้ตัวเก็บข้อมูลกับ LandsMaps จริง
+2. Phase 1-6 เสร็จ deploy และรวมเข้า `main` แล้ว ถัดไป: ลองตัวเก็บข้อมูลกับ LandsMaps จริง และกด "เผยแพร่" เมื่อพร้อมให้ public เห็นข้อมูลใหม่
 3. ถ้าเว็บ internal มีปัญหา: `git switch main` แล้ว `npm run deploy:internal`
 
-ยังไม่ได้ตัดสินใจ: deploy เว็บ public ด้วยโค้ดใหม่ (จำเป็นถ้าจะให้ public แสดงราคา สถานะ และมุมมองด่วนเอง), การรวมเข้า `main` และ push, การแบ่งสีบนแผนที่ตามเนื้อที่ที่ขายบางส่วน
+ยังไม่ได้ตัดสินใจ: การแบ่งสีบนแผนที่ตามเนื้อที่ที่ขายบางส่วน
 
 ## แผน (แยก branch ต่อ Phase)
 
